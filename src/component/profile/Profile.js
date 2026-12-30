@@ -1,518 +1,252 @@
 import { useEffect, useState } from "react";
-import Sidebar from "../Sidebar/Sidebar";
-import "./Profile.css";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import End_Points from "../../api/End_Points";
+import { toast } from "react-toastify";
+import Sidebar from "../Sidebar/Sidebar";
+import Avatar from "../Avatar";
+import End_Points, { BASE_URL } from "../../api/End_Points";
+import { getAuthHeaders, getStoredUser } from "../../utils/helpers";
+import "./Profile.css";
 
 function Profile() {
   const navigate = useNavigate();
-  const userData = JSON.parse(sessionStorage.getItem("Social-User"));
+  const storedUser = getStoredUser();
 
+  const [profile, setProfile] = useState(storedUser);
   const [posts, setPosts] = useState([]);
-  const [hoveredPost, setHoveredPost] = useState(null);
-  const [showCommentsModal, setShowCommentsModal] = useState(false);
-  const [currentComments, setCurrentComments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedPost, setSelectedPost] = useState(null);
+  const [comments, setComments] = useState([]);
   const [loadingComments, setLoadingComments] = useState(false);
 
   useEffect(() => {
-    const fetchPosts = async () => {
+    const loadProfileData = async () => {
       try {
-        const response = await axios.get(End_Points.SINGLE_POST, {
-          withCredentials: true
-        });
-        setPosts(response.data.posts);
-      } catch (error) {
-        console.error("Error fetching posts:", error);
+        const [profileRes, postsRes] = await Promise.allSettled([
+          axios.get(`${BASE_URL}/profile`, {
+            withCredentials: true,
+            headers: getAuthHeaders()
+          }),
+          axios.get(End_Points.SINGLE_POST, {
+            withCredentials: true,
+            headers: getAuthHeaders()
+          })
+        ]);
+
+        if (profileRes.status === "fulfilled" && profileRes.value.data?.userProfile) {
+          const fresh = profileRes.value.data.userProfile;
+          setProfile(fresh);
+          sessionStorage.setItem(
+            "Social-User",
+            JSON.stringify({ ...fresh, token: storedUser?.token })
+          );
+        }
+        if (postsRes.status === "fulfilled") {
+          setPosts(postsRes.value.data?.posts || []);
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
       }
     };
 
-    fetchPosts();
+    loadProfileData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleLogOut = () => {
-    sessionStorage.setItem("Social-User", "");
-    sessionStorage.clear();
-    navigate("/");
-  }
-
-  const fetchComments = async (postId) => {
+  const openPostModal = async (post) => {
+    setSelectedPost(post);
     setLoadingComments(true);
     try {
-      const response = await axios.get(`http://localhost:3000/api/getComments/${postId}`, {
-        withCredentials: true
+      const res = await axios.get(`${BASE_URL}/api/getComments/${post._id}`, {
+        withCredentials: true,
+        headers: getAuthHeaders()
       });
-      setCurrentComments(response.data.comments || response.data || []);
-      setShowCommentsModal(true);
-    } catch (error) {
-      console.error("Error fetching comments:", error);
-      alert("Failed to load comments!");
+      setComments(res.data?.comments || []);
+    } catch {
+      setComments([]);
     } finally {
       setLoadingComments(false);
     }
   };
 
-  // Handle comments click
-  const handleCommentsClick = (postId, event) => {
-    event.stopPropagation();
-    fetchComments(postId);
-  };
-
-  // Close comments modal
-  const closeCommentsModal = () => {
-    setShowCommentsModal(false);
-    setCurrentComments([]);
-  };
-
-  // Like functionality
-  const handleLike = async (postId, event) => {
-    event.stopPropagation(); // Prevent any parent click handlers
+  const handleLike = async (postId, e) => {
+    e.stopPropagation();
     try {
-      const response = await axios.put(`http://localhost:3000/api/like/${postId}`, {}, {
-        withCredentials: true
-      });
-
-      // Update the posts state to reflect the like change
-      setPosts(prevPosts =>
-        prevPosts.map(post => {
-          if (post._id === postId) {
-            const isCurrentlyLiked = post.likes?.some(like => like.user === userData._id);
-            return {
-              ...post,
-              likes: isCurrentlyLiked
-                ? post.likes.filter(like => like.user !== userData._id)
-                : [...(post.likes || []), { user: userData._id }]
-            };
-          }
-          return post;
+      await axios.put(
+        `${BASE_URL}/api/like/${postId}`,
+        {},
+        { withCredentials: true, headers: getAuthHeaders() }
+      );
+      setPosts((prev) =>
+        prev.map((post) => {
+          if (post._id !== postId) return post;
+          const liked = post.likes?.some((l) => (l.user?._id || l.user) === profile?._id);
+          return {
+            ...post,
+            likes: liked
+              ? post.likes.filter((l) => (l.user?._id || l.user) !== profile._id)
+              : [...(post.likes || []), { user: profile._id }]
+          };
         })
       );
-
-    } catch (error) {
-      console.error("Error toggling like:", error);
-      alert("Failed to like/unlike post!");
+    } catch {
+      toast.error("Failed to update like");
     }
   };
 
-  // Check if current user has liked the post
-  const isLikedByCurrentUser = (post) => {
-    return post.likes?.some(like => like.user === userData._id) || false;
+  const handleLogout = () => {
+    sessionStorage.removeItem("Social-User");
+    navigate("/");
+    window.location.reload();
   };
 
-  // Function to get first letter of name for default avatar
-  const getInitials = (name) => {
-    if (!name) return "U"; // Default to "U" for User if no name
-    return name.charAt(0).toUpperCase();
-  };
+  return (
+    <div className="app-shell">
+      <Sidebar />
 
-  // Function to generate background color based on name
-  const getAvatarColor = (name) => {
-    if (!name) return "#6B7280"; // Default gray color
-
-    const colors = [
-      "#EF4444", "#F97316", "#F59E0B", "#EAB308",
-      "#84CC16", "#22C55E", "#10B981", "#14B8A6",
-      "#06B6D4", "#0EA5E9", "#3B82F6", "#6366F1",
-      "#8B5CF6", "#A855F7", "#D946EF", "#EC4899"
-    ];
-
-    let hash = 0;
-    for (let i = 0; i < name.length; i++) {
-      hash = name.charCodeAt(i) + ((hash << 5) - hash);
-    }
-
-    return colors[Math.abs(hash) % colors.length];
-  };
-
-  // Profile Avatar Component
-  const ProfileAvatar = () => {
-    const hasProfileImage = userData?.profile?.imageName;
-
-    if (hasProfileImage) {
-      return (
-        <img
-          onClick={() => navigate("/profileUpdate")}
-          src={`${End_Points.PROFILE_IMAGE}/${userData.profile.imageName}`}
-          alt="Profile"
-          style={{
-            width: "80px",
-            height: "80px",
-            borderRadius: "50%",
-            cursor: "pointer",
-            objectFit: "cover"
-          }}
-        />
-      );
-    }
-
-    // Default avatar with first letter
-    return (
-      <div
-        onClick={() => navigate("/profileUpdate")}
-        style={{
-          width: "80px",
-          height: "80px",
-          borderRadius: "50%",
-          backgroundColor: getAvatarColor(userData?.name),
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          cursor: "pointer",
-          fontSize: "32px",
-          fontWeight: "bold",
-          color: "white",
-          userSelect: "none",
-          boxShadow: "0 2px 8px rgba(0,0,0,0.1)"
-        }}
-      >
-        {getInitials(userData?.name)}
-      </div>
-    );
-  };
-
-  // Comments Modal Component
-  const CommentsModal = () => {
-    if (!showCommentsModal) return null;
-
-    return (
-      <div
-        style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0, 0, 0, 0.7)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1000
-        }}
-        onClick={closeCommentsModal}
-      >
-        <div
-          style={{
-            backgroundColor: 'white',
-            borderRadius: '12px',
-            padding: '20px',
-            maxWidth: '600px',
-            maxHeight: '70vh',
-            width: '90%',
-            overflowY: 'auto',
-            position: 'relative'
-          }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {/* Modal Header */}
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: '20px',
-            paddingBottom: '10px',
-            borderBottom: '1px solid #e0e0e0'
-          }}>
-            <h3 style={{ margin: 0, color: '#333' }}>Comments</h3>
-            <button
-              onClick={closeCommentsModal}
-              style={{
-                background: 'none',
-                border: 'none',
-                fontSize: '24px',
-                cursor: 'pointer',
-                color: '#666',
-                padding: '0',
-                width: '30px',
-                height: '30px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              ×
-            </button>
-          </div>
-
-          {/* Comments List */}
-          {loadingComments ? (
-            <div style={{
-              textAlign: 'center',
-              padding: '40px',
-              color: '#666'
-            }}>
-              Loading comments...
+      <main className="app-main pf-page">
+        <div className="pf-inner">
+          <section className="pf-header-card">
+            <div className="pf-avatar-wrap" onClick={() => navigate("/profileUpdate")} title="Change profile photo">
+              <Avatar user={profile} size={96} />
+              <span className="pf-avatar-edit">
+                <i className="bi bi-camera-fill" />
+              </span>
             </div>
-          ) : currentComments.length > 0 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-              {currentComments.map((comment, index) => (
-                <div
-                  key={comment._id || index}
-                  style={{
-                    display: 'flex',
-                    gap: '12px',
-                    padding: '10px',
-                    backgroundColor: '#f8f9fa',
-                    borderRadius: '8px'
-                  }}
-                >
-                  {/* Comment Author Avatar */}
-                  <div
-                    style={{
-                      width: '40px',
-                      height: '40px',
-                      borderRadius: '50%',
-                      backgroundColor: getAvatarColor(comment.user?.name || comment.username || 'User'),
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '16px',
-                      fontWeight: 'bold',
-                      color: 'white',
-                      flexShrink: 0
-                    }}
-                  >
-                    {getInitials(comment.user?.name || comment.username || 'User')}
-                  </div>
 
-                  {/* Comment Content */}
-                  <div style={{ flex: 1 }}>
-                    <div style={{
-                      fontWeight: 'bold',
-                      fontSize: '14px',
-                      color: '#333',
-                      marginBottom: '4px'
-                    }}>
-                      {comment.user?.username || comment.username || 'Unknown User'}
-                    </div>
-                    <div style={{
-                      fontSize: '14px',
-                      color: '#555',
-                      lineHeight: '1.4'
-                    }}>
-                      {comment.text || comment.comment || 'No comment text'}
-                    </div>
-                    {comment.createdAt && (
-                      <div style={{
-                        fontSize: '12px',
-                        color: '#888',
-                        marginTop: '4px'
-                      }}>
-                        {new Date(comment.createdAt).toLocaleDateString('en-US', {
-                          month: 'short',
-                          day: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit'
-                        })}
+            <div className="pf-info">
+              <div className="pf-top-row">
+                <div>
+                  <div className="pf-username-row">
+                    <h1>@{profile?.username || "user"}</h1>
+                    {profile?.isVerified && <i className="bi bi-patch-check-fill" />}
+                  </div>
+                  <p className="pf-fullname">{profile?.name}</p>
+                </div>
+
+                <div className="pf-actions">
+                  <button className="pf-btn-secondary" onClick={() => navigate("/editProfile")}>
+                    Edit profile
+                  </button>
+                  <button className="pf-btn-ghost" onClick={handleLogout}>
+                    Log out
+                  </button>
+                </div>
+              </div>
+
+              <div className="pf-stats">
+                <div><strong>{posts.length}</strong><span>posts</span></div>
+                <div onClick={() => navigate("/Notification")} style={{ cursor: "pointer" }}>
+                  <strong>{profile?.followers?.length || 0}</strong><span>followers</span>
+                </div>
+                <div onClick={() => navigate("/Notification")} style={{ cursor: "pointer" }}>
+                  <strong>{profile?.following?.length || 0}</strong><span>following</span>
+                </div>
+              </div>
+
+              <p className="pf-bio">{profile?.bio || "No bio yet. Add one in Edit profile!"}</p>
+            </div>
+          </section>
+
+          <section className="pf-posts-section">
+            <div className="pf-section-head">
+              <h2><i className="bi bi-grid-3x3" /> Posts</h2>
+              <button className="pf-btn-primary" onClick={() => navigate("/createPost")}>
+                <i className="bi bi-plus-lg" /> New Post
+              </button>
+            </div>
+
+            {loading ? (
+              <div className="pf-empty">Loading posts...</div>
+            ) : posts.length === 0 ? (
+              <div className="pf-empty">
+                <i className="bi bi-camera" />
+                <h3>Share your first post</h3>
+                <p>Photos and videos you share will appear on your profile grid.</p>
+                <button className="pf-btn-primary" onClick={() => navigate("/createPost")}>
+                  Create Post
+                </button>
+              </div>
+            ) : (
+              <div className="pf-grid">
+                {posts.map((post) => {
+                  const media = post.media?.[0];
+                  const liked = post.likes?.some((l) => (l.user?._id || l.user) === profile?._id);
+                  return (
+                    <div
+                      key={post._id}
+                      className="pf-tile"
+                      onClick={() => openPostModal(post)}
+                    >
+                      {media?.type === "video" ? (
+                        <video src={media.url} className="pf-tile-media" />
+                      ) : (
+                        <img src={media?.url} alt={post.caption || "Post"} className="pf-tile-media" />
+                      )}
+                      <div className="pf-tile-overlay">
+                        <span onClick={(e) => handleLike(post._id, e)}>
+                          <i className={`bi ${liked ? "bi-heart-fill text-like" : "bi-heart-fill"}`} />
+                          {post.likes?.length || 0}
+                        </span>
+                        <span>
+                          <i className="bi bi-chat-fill" />
+                          {post.comments?.length || 0}
+                        </span>
                       </div>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div style={{
-              textAlign: 'center',
-              padding: '40px',
-              color: '#666'
-            }}>
-              No comments yet
-            </div>
-          )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         </div>
-      </div>
-    );
-  };
+      </main>
 
-  return <>
-    <Sidebar />
-
-    <div className="main-content " style={{ width: "80vw", marginLeft: "10%", marginTop: "-11px", height: "94vh" }}>
-      <div className="profile-header" style={{ marginTop: "-16px" }}>
-        <div className="profile-title">Profile</div>
-
-        <div className="profile-info">
-          <div className="profile-avatar" style={{ position: "relative", top: "20px" }}>
-            <ProfileAvatar />
-          </div>
-
-          <div className="profile-details" style={{ width: "5%" }}>
-            <div className="username-section">
-              <h2 className="username">{userData.username}</h2>
-              <button className="edit-btn" onClick={() => navigate("/EditProfile")}>
-                Edit profile
-              </button>
-              <button
-                className="edit-btn"
-                onClick={handleLogOut}
-                style={{ backgroundColor: "#443736" }}
-              >
-                LogOut
-              </button>
-            </div>
-
-            {/* Stats */}
-            <div className="stats">
-              <div className="stat">
-                <span className="stat-number">{posts.length || 0}</span>
-                <span className="stat-label">posts</span>
-              </div>
-              <div className="stat">
-                <span className="stat-number">{userData.followers?.length || 0}</span>
-                <span className="stat-label">followers</span>
-              </div>
-              <div className="stat">
-                <span className="stat-number">{userData.following?.length || 0}</span>
-                <span className="stat-label">following</span>
-              </div>
-            </div>
-
-            {/* Bio */}
-            <div className="bio">
-              <div className="name">{userData.name}</div>
-              <div className="description">{userData.bio || "bio Coding  ZZZ..😊"}</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="Posts-header">
-        <div className="AllPost">
-          {posts.map((post, index) => (
-            <div
-              className="post"
-              key={post._id || index}
-              onMouseEnter={() => setHoveredPost(post._id)}
-              onMouseLeave={() => setHoveredPost(null)}
-              style={{ position: 'relative', cursor: 'pointer', border: "0.5px solid white" }}
-            >
-              {post.media && post.media.length > 0 ? (
-                post.media[0].type === 'video' ? (
-                  <video
-                    controls
-                    style={{
-                      width: '100%',
-                      height: '200px',
-                      objectFit: 'cover',
-                      borderRadius: '8px'
-                    }}
-                  >
-                    <source src={post.media[0].url} type="video/mp4" />
-                    Your browser does not support video.
-                  </video>
-                ) : (
-                  <img
-                    src={post.media[0].url}
-                    alt={`Post ${index + 1}`}
-                    style={{
-                      width: '100%',
-                      height: '200px',
-                      objectFit: 'cover',
-                      borderRadius: '8px'
-                    }}
-                  />
-                )
+      {selectedPost && (
+        <div className="pf-modal-backdrop" onClick={() => setSelectedPost(null)}>
+          <div className="pf-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="pf-modal-media">
+              {selectedPost.media?.[0]?.type === "video" ? (
+                <video src={selectedPost.media[0].url} controls />
               ) : (
-                <div style={{
-                  width: '100%',
-                  height: '200px',
-                  backgroundColor: '#f0f0f0',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderRadius: '8px',
-                  color: '#666'
-                }}>
-                  No Media
-                </div>
-              )}
-
-              {/* Hover Overlay with Like Button */}
-              {hoveredPost === post._id && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    backgroundColor: 'rgba(0, 0, 0, 0.4)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: '8px',
-                    transition: 'all 0.3s ease'
-                  }}
-                >
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '20px',
-                      color: 'white',
-                      fontSize: '18px'
-                    }}
-                  >
-                    {/* Like Icon and Count */}
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        cursor: 'pointer'
-                      }}
-                      onClick={(e) => handleLike(post._id, e)}
-                    >
-                      <i
-                        className={`bi ${isLikedByCurrentUser(post) ? 'bi-heart-fill' : 'bi-heart'}`}
-                        style={{
-                          fontSize: '24px',
-                          color: isLikedByCurrentUser(post) ? '#ff3040' : 'white'
-                        }}
-                      ></i>
-                      <span style={{ fontWeight: 'bold' }}>
-                        {post.likes?.length || 0}
-                      </span>
-                    </div>
-
-                    {/* Comments Icon - Now Clickable */}
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        cursor: 'pointer',
-                        padding: '5px',
-                        borderRadius: '4px',
-                        transition: 'background-color 0.2s'
-                      }}
-                      onClick={(e) => handleCommentsClick(post._id, e)}
-                      onMouseEnter={(e) => {
-                        e.target.closest('div').style.backgroundColor = 'rgba(255, 255, 255, 0.1)';
-                      }}
-                      onMouseLeave={(e) => {
-                        e.target.closest('div').style.backgroundColor = 'transparent';
-                      }}
-                    >
-                      <i
-                        className="bi bi-chat"
-                        style={{ fontSize: '24px' }}
-                      ></i>
-                      <span style={{ fontWeight: 'bold' }}>
-                        {post.comments?.length || 0}
-                      </span>
-                    </div>
-                  </div>
-                </div>
+                <img src={selectedPost.media?.[0]?.url} alt={selectedPost.caption || "Post"} />
               )}
             </div>
-          ))}
+            <div className="pf-modal-side">
+              <div className="pf-modal-head">
+                <div className="pf-modal-user">
+                  <Avatar user={profile} size={34} />
+                  <strong>@{profile?.username}</strong>
+                </div>
+                <button className="pf-modal-close" onClick={() => setSelectedPost(null)}>
+                  <i className="bi bi-x-lg" />
+                </button>
+              </div>
+              {selectedPost.caption && <p className="pf-modal-caption">{selectedPost.caption}</p>}
+              <div className="pf-modal-comments">
+                {loadingComments ? (
+                  <p className="pf-muted">Loading comments...</p>
+                ) : comments.length === 0 ? (
+                  <p className="pf-muted">No comments yet.</p>
+                ) : (
+                  comments.map((c, idx) => (
+                    <div key={c._id || idx} className="pf-comment-row">
+                      <Avatar user={c.user} size={28} />
+                      <div>
+                        <strong>{c.user?.username || "user"}</strong> {c.text}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
-
-      {/* Comments Modal */}
-      <CommentsModal />
+      )}
     </div>
-  </>
+  );
 }
 
 export default Profile;

@@ -1,178 +1,116 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import axios from "axios";
-import myImage from "./m.jpg";
-import "./CreateReel.css";
-import { BASE_URL } from "../../api/End_Points";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
+import Sidebar from "../Sidebar/Sidebar";
+import Avatar from "../Avatar";
+import { BASE_URL } from "../../api/End_Points";
+import { getAuthHeaders, getStoredUser } from "../../utils/helpers";
+import "../createPost/Creat-Post.css";
 
 function CreateReel() {
+  const navigate = useNavigate();
+  const user = getStoredUser();
   const [description, setDescription] = useState("");
   const [video, setVideo] = useState(null);
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [preview, setPreview] = useState(null);
+  const [loading, setLoading] = useState(false);
 
-  const navigate = useNavigate();
-
-  
-  useEffect(() => {
-    const fetchUserData = async () => {
-      try {
-        const userData = JSON.parse(sessionStorage.getItem('Social-User') || '{}');
-
-        if (userData && userData._id) {
-          setUser(userData);
-          setLoading(false);
-        } else {
-          const response = await axios.get(`${BASE_URL}/user/profile`, {
-            withCredentials: true
-          });
-
-          if (response.data.userProfile) {
-            setUser(response.data.userProfile);
-            sessionStorage.setItem('Social-User', JSON.stringify(response.data.userProfile));
-          }
-        }
-      } catch (error) {
-        console.error("Error fetching user data:", error);
-        toast.error("Please login again");
-        navigate("/login");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchUserData();
-  }, [navigate]);
+  const handleVideoChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setVideo(file);
+    setPreview(URL.createObjectURL(file));
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
-    if (!video) {
-      toast.error("Please select a video file");
+    if (!video || !description.trim()) {
+      toast.warn("Please select a video and write a description");
       return;
     }
 
-    if (!description.trim()) {
-      toast.error("Please enter a description");
-      return;
-    }
-
+    setLoading(true);
     try {
       const formData = new FormData();
-      formData.append("description", description);
+      formData.append("description", description.trim());
       formData.append("video", video);
 
-      const response = await axios.post(`${BASE_URL}/reel/reels`, formData, {
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
-        withCredentials: true,
+      await axios.post(`${BASE_URL}/reel/reels`, formData, {
+        headers: { "Content-Type": "multipart/form-data", ...getAuthHeaders() },
+        withCredentials: true
       });
 
-      if (response.data.success) {
-        toast.success("Reel uploaded successfully!");
-        navigate("/reel");
-        setDescription("");
-        setVideo(null);
-        document.getElementById("video-upload").value = "";
-      }
-    } catch (error) {
-      console.error("Error uploading reel:", error);
-
-      if (error.response?.data?.error) {
-        toast.error(error.response.data.error);
-      } else if (error.response?.status === 401) {
-        toast.error("Please login again");
-        navigate("/login");
-      } else {
-        toast.error("Failed to upload reel");
-      }
+      toast.success("Reel published!");
+      navigate("/reel");
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to upload reel");
+    } finally {
+      setLoading(false);
     }
-  };
-
-  // Loading state
-  if (loading) {
-    return (
-      <div className="create-reel-container">
-        <div style={{ textAlign: 'center', padding: '50px' }}>
-          <p>Loading...</p>
-        </div>
-      </div>
-    );
-  }
-
-  // User profile image path
-  const getUserProfileImage = () => {
-    if (user?.profile?.imageName) {
-      return `${BASE_URL}/profile/${user.profile.imageName}`;
-    }
-    return myImage;
   };
 
   return (
-    <div className="create-reel-container">
-      <h2 className="create-reel-title" style={{ position: "relative", left: "-25%" }}>
-        Create Reel
-      </h2>
-      <p className="create-reel-subtitle" style={{ position: "relative", left: "-25%" }}>
-        Share your moments with friends
-      </p>
-
-      <div className="create-reel-card">
-        <div className="create-reel-user-info">
-          <img
-            src={getUserProfileImage()}
-            alt="User"
-            className="create-reel-user-avatar"
-            onError={(e) => {
-              e.target.src = myImage;
-            }}
-          />
-          <div>
-            <h4 className="create-reel-user-name">
-              {user?.name || 'User'}
-            </h4>
-            <p className="create-reel-user-email">
-              {user?.email || 'user@example.com'}
-            </p>
+    <div className="app-shell">
+      <Sidebar />
+      <main className="app-main form-page-wrap">
+        <div className="composer-card">
+          <div className="composer-head">
+            <h1>Create Reel</h1>
+            <p>Upload a vertical clip to share on the Reels feed.</p>
           </div>
-        </div>
 
-        <form onSubmit={handleSubmit}>
-          <textarea
-            className="create-reel-input"
-            placeholder="Write a description..."
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            required
-          />
+          <div className="composer-author">
+            <Avatar user={user} size={42} />
+            <div>
+              <strong>{user?.name}</strong>
+              <span>@{user?.username}</span>
+            </div>
+          </div>
 
-          <div className="create-reel-actions">
-            <label htmlFor="video-upload" className="create-reel-upload-icon">
-              <i className="bi bi-camera-reels"></i>
-              {video && (
-                <span style={{ marginLeft: "8px", fontSize: "12px" }}>
-                  {video.name}
-                </span>
-              )}
-            </label>
-            <input
-              id="video-upload"
-              type="file"
-              accept="video/*"
-              onChange={(e) => setVideo(e.target.files[0])}
-              style={{ display: "none" }}
+          <form onSubmit={handleSubmit} className="composer-form">
+            <textarea
+              placeholder="Write a description..."
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
               required
             />
 
-            <button type="submit" className="create-reel-btn">
-              Post Reel
-            </button>
+            {preview ? (
+              <div className="composer-preview">
+                <video src={preview} controls />
+                <button
+                  type="button"
+                  className="composer-remove"
+                  onClick={() => {
+                    setVideo(null);
+                    setPreview(null);
+                  }}
+                >
+                  <i className="bi bi-x-lg" />
+                </button>
+              </div>
+            ) : (
+              <label className="composer-dropzone">
+                <i className="bi bi-camera-reels" />
+                <strong>Choose a video file</strong>
+                <span>MP4, MOV, or WEBM</span>
+                <input type="file" accept="video/*" hidden onChange={handleVideoChange} />
+              </label>
+            )}
 
-          </div>
-        </form>
-      </div>
+            <div className="composer-actions">
+              <button type="button" className="form-btn-ghost" onClick={() => navigate("/reel")}>
+                Cancel
+              </button>
+              <button type="submit" className="form-btn-primary" disabled={loading}>
+                {loading ? "Uploading..." : "Post Reel"}
+              </button>
+            </div>
+          </form>
+        </div>
+      </main>
     </div>
   );
 }

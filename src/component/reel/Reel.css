@@ -1,247 +1,181 @@
-/* Paste all your styles from the <style> tag here */
-/* No changes made to your original CSS */
-.reels-back-btn {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  background-color: rgba(0,0,0,0.6);
-  border: none;
-  border-radius: 50%;
-  padding: 10px;
-  cursor: pointer;
+.reels-page {
+  padding: 1.75rem 2.5rem 2.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.reels-topbar {
+  width: 100%;
+  max-width: 720px;
   display: flex;
   align-items: center;
-  justify-content: center;
-  transition: background-color 0.2s ease;
-  z-index: 2000;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.75rem;
 }
-.reels-back-btn:hover {
-  background-color: rgba(0,0,0,0.8);
+
+.reels-topbar h1 {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 800;
+  margin: 0 0 0.2rem;
+  color: var(--text);
 }
-.reels-main-container {
-  width: 30vw;
-  height: 100vh;
-  background-color: #000;
-  position: relative;
-  overflow: hidden;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+.reels-topbar p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
 }
-.reels-video-wrapper {
+
+.reels-upload-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.65rem 1.15rem;
+  border-radius: 11px;
+  border: none;
+  background: var(--accent);
+  color: #052e16;
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.reels-upload-btn:hover {
+  background: var(--accent-hover);
+  color: #fff;
+}
+
+.reels-state {
   width: 100%;
-  height: 100%;
-  position: relative;
-  outline: none;
+  max-width: 520px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 4rem 2rem;
+  text-align: center;
+  color: var(--text-secondary);
 }
-.reels-video-element {
+
+.reels-state i {
+  font-size: 2.5rem;
+  color: var(--text-muted);
+  display: block;
+  margin-bottom: 0.75rem;
+}
+
+.reels-state h3 {
+  color: var(--text);
+  margin: 0 0 0.4rem;
+}
+
+.reels-state p {
+  margin: 0 0 1.4rem;
+  font-size: 0.9rem;
+}
+
+.reels-stage {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.reels-phone-frame {
+  position: relative;
+  width: 360px;
+  max-width: 90vw;
+  height: min(76vh, 660px);
+  border-radius: 22px;
+  overflow: hidden;
+  background: #000;
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-card);
+}
+
+.reels-video {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  background-color: #000;
+  cursor: pointer;
 }
-.reels-play-overlay {
+
+.reels-paused {
   position: absolute;
-  top: 0;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+}
+
+.reels-side-actions {
+  position: absolute;
+  right: 12px;
+  bottom: 90px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.reels-icon-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.48);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.reels-caption-overlay {
+  position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
+  padding: 2rem 1.15rem 1.15rem;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.85));
+  color: #fff;
+}
+
+.reels-creator {
   display: flex;
   align-items: center;
-  justify-content: center;
-  cursor: pointer;
+  gap: 0.55rem;
+  margin-bottom: 0.45rem;
 }
-.reels-play-button {
-  background-color: rgba(0, 0, 0, 0.6);
-  border-radius: 50%;
-  padding: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.reels-actions-sidebar {
-  position: absolute;
-  right: 16px;
-  bottom: 120px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-.reels-action-btn {
-  background-color: rgba(0, 0, 0, 0.4);
-  border: none;
-  border-radius: 50%;
-  padding: 12px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s ease;
-}
-.reels-action-btn:hover {
-  background-color: rgba(0, 0, 0, 0.6);
-  transform: scale(1.1);
-}
-.reels-bottom-info {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 80px;
-  padding: 24px;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.8));
-}
-.reels-info-content {
-  color: white;
-}
-.reels-creator-name {
-  font-size: 18px;
-  font-weight: bold;
-  margin-bottom: 8px;
-  display: block;
-}
-.reels-description {
-  font-size: 16px;
-  margin-bottom: 8px;
+
+.reels-caption-overlay p {
+  margin: 0;
+  font-size: 0.9rem;
   line-height: 1.4;
 }
-.reels-date {
-  font-size: 14px;
-  color: #ccc;
-}
-.reels-nav-controls {
-  position: relative;
-  bottom: 24px;
-  left: 95%;
-  top: -10%;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 16px;
-}
-.reels-nav-btn {
-  padding: 3px 10px;
-  border: none;
-  border-radius: 20px;
-  cursor: pointer;
-  font-weight: 500;
-  transition: all 0.2s ease;
-}
-.reels-nav-btn:enabled {
-  background-color: white;
-  color: black;
-}
-.reels-nav-btn:enabled:hover {
-  background-color: #f0f0f0;
-}
-.reels-nav-btn:disabled {
-  background-color: #666;
-  color: #999;
-  cursor: not-allowed;
-}
-.reels-loading-container,
-.reels-error-container,
-.reels-empty-container {
-  width: 100%;
-  height: 100vh;
-  background-color: #000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.reels-loading-content,
-.reels-error-content,
-.reels-empty-content {
-  text-align: center;
-  color: white;
-}
-.reels-spinner {
-  width: 48px;
-  height: 48px;
-  border: 2px solid transparent;
-  border-top: 2px solid white;
-  border-radius: 50%;
-  animation: reels-spin 1s linear infinite;
-  margin: 0 auto 16px;
-}
-@keyframes reels-spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-.reels-loading-text {
-  margin: 0;
-  font-size: 16px;
-}
-.reels-error-title {
-  color: #ff6b6b;
-  margin-bottom: 8px;
-  font-size: 16px;
-}
-.reels-error-message {
-  font-size: 14px;
-  margin-bottom: 16px;
-}
-.reels-retry-btn {
-  background-color: white;
-  color: black;
-  border: none;
-  padding: 8px 16px;
-  border-radius: 4px;
-  cursor: pointer;
-  font-weight: 500;
-}
-.reels-retry-btn:hover {
-  background-color: #f0f0f0;
-}
-.reels-empty-text {
-  font-size: 16px;
-  margin: 0;
-}
-.reels-like-active {
-  color: #ff3040 !important;
-  fill: #ff3040;
-}
-.reels-like-inactive {
-  color: white;
-}
-.reels-create-btn {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  background-color: #ff3040;
-  color: white;
-  border: none;
-  padding: 5px 12px;
-  border-radius: 20px;
-  font-weight: bold;
-  cursor: pointer;
-  z-index: 2000;
-  transition: background-color 0.2s ease;
-}
-.reels-create-btn:hover {
-  background-color: #e02435;
-}
 
-
-.reels-scroll-indicator {
-  position: absolute;
-  right: 20px;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 1000;
-}
-
-.reels-scroll-dots {
+.reels-pager {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--text-secondary);
+  font-size: 0.82rem;
 }
 
-.reels-dot {
-  width: 4px;
-  height: 20px;
-  background-color: rgba(255, 255, 255, 0.4);
-  border-radius: 2px;
-  transition: all 0.3s ease;
+.reels-pager button {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
 }
 
-.reels-dot.active {
-  background-color: rgba(255, 255, 255, 0.9);
-  height: 25px;
+.reels-pager button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }

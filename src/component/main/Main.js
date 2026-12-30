@@ -1,600 +1,417 @@
-import { useNavigate } from "react-router-dom";
-import "./Main.css";
-import Sidebar from "../Sidebar/Sidebar";
-import End_Points, { BASE_URL } from "../../api/End_Points";
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { toast } from "react-toastify";
-import Button from "../Button/Button";
+import Sidebar from "../Sidebar/Sidebar";
+import Avatar from "../Avatar";
+import End_Points, { BASE_URL } from "../../api/End_Points";
+import { formatRelativeTime, getAuthHeaders, getStoredUser } from "../../utils/helpers";
+import "./Main.css";
 
 function Main() {
-  const userData = JSON.parse(sessionStorage.getItem("Social-User") || "{}");
   const navigate = useNavigate();
+  const userData = getStoredUser();
+
   const [stories, setStories] = useState([]);
   const [posts, setPosts] = useState([]);
+  const [suggestions, setSuggestions] = useState([]);
+  const [loadingPosts, setLoadingPosts] = useState(true);
   const [menuOpen, setMenuOpen] = useState(null);
   const [commentOpen, setCommentOpen] = useState(null);
   const [commentText, setCommentText] = useState({});
+  const [submittingComment, setSubmittingComment] = useState(false);
 
   useEffect(() => {
-    if (!userData || !userData._id) {
-      navigate('/login');
+    if (!userData?._id) {
+      navigate("/log-in");
       return;
     }
-  }, [userData, navigate]);
 
-  const groupStoriesByAuthor = (stories) => {
-    const grouped = {};
-
-    stories.forEach(story => {
-      const authorId = story.author?._id;
-      if (authorId && !grouped[authorId]) {
-        grouped[authorId] = {
-          author: story.author,
-          stories: []
-        };
-      }
-      if (authorId) {
-        grouped[authorId].stories.push(story);
-      }
-    });
-
-    return Object.values(grouped);
-  };
-
-  // Function to get first letter of user's name
-  const getFirstLetter = (name) => {
-    if (!name || typeof name !== 'string') return '?';
-    return name.charAt(0).toUpperCase();
-  };
-
-  // Function to generate random background color for avatar
-  const getAvatarColor = (name) => {
-    const colors = [
-      '#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4', '#FFEAA7',
-      '#DDA0DD', '#98D8C8', '#F7DC6F', '#BB8FCE', '#85C1E9'
-    ];
-    if (!name) return colors[0];
-
-    // Generate consistent color based on name
-    let hash = 0;
-    for (let i = 0; i < name.length; i++) {
-      hash = name.charCodeAt(i) + ((hash << 5) - hash);
-    }
-    return colors[Math.abs(hash) % colors.length];
-  };
-
-  const groupedStories = groupStoriesByAuthor(stories);
-
-  useEffect(() => {
-    const fetchStories = async () => {
+    const fetchAll = async () => {
       try {
-        const response = await axios.get(End_Points.GET_STORIES);
-        setStories(response.data || []);
+        const [storiesRes, postsRes, usersRes] = await Promise.allSettled([
+          axios.get(End_Points.GET_STORIES),
+          axios.get(End_Points.GET_ALL_POST),
+          axios.get(End_Points.DISCOVER, {
+            withCredentials: true,
+            headers: getAuthHeaders()
+          })
+        ]);
+
+        if (storiesRes.status === "fulfilled") {
+          setStories(storiesRes.value.data || []);
+        }
+        if (postsRes.status === "fulfilled") {
+          setPosts(postsRes.value.data?.posts || []);
+        }
+        if (usersRes.status === "fulfilled") {
+          setSuggestions((usersRes.value.data?.users || []).slice(0, 5));
+        }
       } catch (err) {
         console.error(err);
-        toast.error("Failed to fetch stories!");
-      }
-    };
-    fetchStories();
-  }, []);
-
-  useEffect(() => {
-    const fetchPosts = async () => {
-      try {
-        const response = await axios.get(End_Points.GET_ALL_POST);
-        setPosts(response.data?.posts || []);
-      } catch (error) {
-        toast.error("Failed to fetch posts!");
+      } finally {
+        setLoadingPosts(false);
       }
     };
 
-    fetchPosts();
-  }, []);
+    fetchAll();
+  }, [navigate, userData?._id]);
+
+  const groupedStories = Object.values(
+    stories.reduce((acc, story) => {
+      const authorId = story.author?._id;
+      if (!authorId) return acc;
+      if (!acc[authorId]) acc[authorId] = { author: story.author, stories: [] };
+      acc[authorId].stories.push(story);
+      return acc;
+    }, {})
+  );
+
+  const isLikedByCurrentUser = (post) =>
+    post.likes?.some((like) => (like.user?._id || like.user) === userData?._id) || false;
 
   const handleDelete = async (postId) => {
-    const userData = JSON.parse(sessionStorage.getItem("Social-User") || "{}");
-    const postToDelete = posts.find(p => p._id === postId);
-    if (postToDelete?.author?._id !== userData._id) {
-      toast.error("You can only delete your own posts!");
-      return;
-    }
-
     try {
-      const deleteUrl = `${BASE_URL}/api/deletePost/${postId}`;
-      const response = await axios.delete(deleteUrl, {
+      await axios.delete(`${BASE_URL}/api/deletePost/${postId}`, {
         withCredentials: true,
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${userData.token || sessionStorage.getItem('token') || ''}`,
-        }
+        headers: getAuthHeaders()
       });
-      // Remove the deleted post from state
-      setPosts((prevPosts) => prevPosts.filter((p) => p._id !== postId));
-      toast.success("Post deleted successfully!");
+      setPosts((prev) => prev.filter((p) => p._id !== postId));
       setMenuOpen(null);
-
+      toast.success("Post deleted");
     } catch (err) {
-
-      if (err.response?.status === 404) {
-        toast.error("Post not found or you're not authorized to delete this post!");
-        window.location.reload();
-      } else if (err.response?.status === 401) {
-        toast.error("Authentication failed! Please login again.");
-        // Redirect to login
-        navigate('/login');
-      } else if (err.response?.status === 403) {
-        toast.error("You don't have permission to delete this post!");
-      } else {
-        toast.error(err.response?.data?.error || "Failed to delete post!");
-      }
+      toast.error(err.response?.data?.error || "Failed to delete post");
     }
   };
+
   const handleLike = async (postId) => {
     try {
-      const response = await axios.put(`${BASE_URL}/api/like/${postId}`, {}, {
-        withCredentials: true
-      });
-
-      setPosts(prevPosts =>
-        prevPosts.map(post => {
-          if (post._id === postId) {
-            const isCurrentlyLiked = post.likes?.some(like => like.user === userData._id);
-            return {
-              ...post,
-              likes: isCurrentlyLiked
-                ? post.likes.filter(like => like.user !== userData._id)
-                : [...(post.likes || []), { user: userData._id }]
-            };
-          }
-          return post;
+      await axios.put(
+        `${BASE_URL}/api/like/${postId}`,
+        {},
+        { withCredentials: true, headers: getAuthHeaders() }
+      );
+      setPosts((prev) =>
+        prev.map((post) => {
+          if (post._id !== postId) return post;
+          const liked = isLikedByCurrentUser(post);
+          return {
+            ...post,
+            likes: liked
+              ? post.likes.filter((l) => (l.user?._id || l.user) !== userData._id)
+              : [...(post.likes || []), { user: userData._id }]
+          };
         })
       );
-
-    } catch (error) {
-      console.error("Error toggling like:", error);
-      toast.error("Failed to like/unlike post!");
+    } catch {
+      toast.error("Please sign in again to like posts");
     }
   };
 
-  const handleCommentSubmit = async (postId) => {
-    const text = commentText[postId];
+  const handleCommentSubmit = async (e, postId) => {
+    e.preventDefault();
+    const text = (commentText[postId] || "").trim();
+    if (!text) return;
 
-    if (!text || text.trim() === '') {
-      toast.warn('Please enter a comment');
-      return;
-    }
-
+    setSubmittingComment(true);
     try {
-      const response = await axios.post(`${BASE_URL}/api/comment/${postId}`,
-        { text: text.trim() },
-        { withCredentials: true }
+      const res = await axios.post(
+        `${BASE_URL}/api/comment/${postId}`,
+        { text },
+        { withCredentials: true, headers: getAuthHeaders() }
       );
-
-      if (response.status === 201) {
-        toast.success("Comment added successfully!")
-
-        setCommentText(prev => ({
-          ...prev,
-          [postId]: ''
-        }));
-        setCommentOpen(null);
+      if (res.data?.comments) {
+        setPosts((prev) =>
+          prev.map((p) => (p._id === postId ? { ...p, comments: res.data.comments } : p))
+        );
       }
-
-    } catch (error) {
-      console.error("Error adding comment:", error);
-      toast.error(error.response?.data?.error || "Failed to add comment!");
+      setCommentText((prev) => ({ ...prev, [postId]: "" }));
+      toast.success("Comment posted");
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to add comment");
+    } finally {
+      setSubmittingComment(false);
     }
   };
 
-  const handleCommentChange = (postId, value) => {
-    setCommentText(prev => ({
-      ...prev,
-      [postId]: value
-    }));
+  const handleFollowToggle = async (targetId) => {
+    try {
+      const res = await axios.post(
+        `${End_Points.FOLLOW}${targetId}`,
+        {},
+        { withCredentials: true, headers: getAuthHeaders() }
+      );
+      setSuggestions((prev) =>
+        prev.map((u) =>
+          u._id === targetId ? { ...u, isFollowed: res.data.isFollowed ?? !u.isFollowed } : u
+        )
+      );
+      toast.success(res.data.message || "Updated");
+    } catch {
+      toast.error("Could not update follow status");
+    }
   };
 
-  const toggleCommentSection = (postId) => {
-    setCommentOpen(commentOpen === postId ? null : postId);
-  };
-
-  const isLikedByCurrentUser = (post) => {
-    return post.likes?.some(like => like.user === userData._id) || false;
-  };
-
-  // Don't render if no user data
-  if (!userData || !userData._id) {
-    return <div>Loading...</div>;
-  }
+  if (!userData) return null;
 
   return (
-    <>
+    <div className="app-shell">
       <Sidebar />
-      <div className="dashboard-container" style={{ marginLeft: "300px" }}>
-        <div className="dashboard-main-content">
-          <div className="dashboard-feed">
 
-            <div className="dashboard-story-list">
-              {/* Create story button */}
-              <div className="dashboard-story-item" onClick={() => navigate("/createStory")}>
-                <div style={{
-                  display: "flex",
-                  overflowX: "auto",
-                  padding: "10px",
-                  border: "1px solid white",
-                  borderRadius: "50%",
-                  height: "70px",
-                  width: "70px"
-                }}>
-                  <i className="bi bi-plus" style={{
-                    position: "relative",
-                    left: "15px",
-                    top: "11px",
-                    height: "40px"
-                  }}></i>
-                </div>
-                <div className="dashboard-username-label" style={{
-                  position: "relative",
-                  top: "7.5px"
-                }}>
-                  Create
-                </div>
+      <main className="app-main feed-layout">
+        <div className="feed-column">
+          {/* Stories Strip */}
+          <section className="stories-bar" aria-label="Stories">
+            <button className="story-tile" onClick={() => navigate("/createStory")}>
+              <div className="story-ring-add">
+                <i className="bi bi-plus-lg" />
               </div>
+              <span className="story-name">Your story</span>
+            </button>
 
-              {/* Grouped stories render with first letter avatars */}
-              {groupedStories.map((userStories, index) => (
-                userStories.author && userStories.author._id && (
-                  <div
-                    key={userStories.author._id}
-                    className="dashboard-story-item"
-                    onClick={() => {
-                      navigate(`/user-stories/${userStories.author._id}`);
-                    }}
-                  >
-                    <div className="dashboard-avatar-circle" style={{ position: 'relative' }}>
-                      {/* First Letter Avatar */}
-                      <div
-                        style={{
-                          width: '100%',
-                          height: '100%',
-                          borderRadius: '50%',
-                          // backgroundColor: getAvatarColor(userStories.author?.name),
-                          backgroundColor: "black",
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: '24px',
-                          fontWeight: 'bold',
-                          color: 'white',
-                          border: '1px solid #fff',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        {getFirstLetter(userStories.author?.name)}
-                      </div>
-                    </div>
-                    <div className="dashboard-username-label">
-                      {userStories?.author?.name || 'Unknown User'}
-                    </div>
+            {groupedStories.map(({ author }) => (
+              <button
+                key={author._id}
+                className="story-tile"
+                onClick={() => navigate(`/user-stories/${author._id}`)}
+              >
+                <div className="story-ring">
+                  <div className="story-ring-inner">
+                    <Avatar user={author} size={56} border="none" />
                   </div>
-                )
-              ))}
+                </div>
+                <span className="story-name">{(author.name || author.username).split(" ")[0]}</span>
+              </button>
+            ))}
+          </section>
+
+          {/* Feed Posts */}
+          {loadingPosts ? (
+            <div className="feed-loading">Loading your feed...</div>
+          ) : posts.length === 0 ? (
+            <div className="feed-empty">
+              <i className="bi bi-images" />
+              <h3>No posts yet</h3>
+              <p>Be the first to share a photo or video with your network.</p>
+              <button className="lp-btn-primary" onClick={() => navigate("/createPost")}>
+                Create Post
+              </button>
             </div>
+          ) : (
+            <div className="feed-list">
+              {posts.map((post) => {
+                const liked = isLikedByCurrentUser(post);
+                const media = post.media?.[0];
+                const isOwner = post.author?._id === userData._id;
+                const isCommentsOpen = commentOpen === post._id;
 
-            <div className="dashboard-posts">
-              {posts.length > 0 ? (
-                posts.map((post, index) => (
-                  post && (
-                    <div key={post._id || index} className="dashboard-post-card">
-
-                      <div className="dashboard-post-header">
-                        <div className="dashboard-user-info">
-                          <div className="dashboard-user-avatar">
-                            {/* First Letter Avatar for posts */}
-                            <div
-                              style={{
-                                width: '40px',
-                                height: '40px',
-                                borderRadius: '50%',
-                                backgroundColor: getAvatarColor(post?.author?.name || post?.author?.username),
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                fontSize: '16px',
-                                fontWeight: 'bold',
-                                color: 'white',
-                                border: '1px solid #333'
-                              }}
-                            >
-                              {getFirstLetter(post?.author?.name || post?.author?.username)}
-                            </div>
-                          </div>
-                          <div className="dashboard-user-handle">
-                            {post?.author?.username || "Unknown"}
-                          </div>
-                        </div>
-
-                        {post?.author?._id === userData?._id && (
-                          <div style={{ position: "relative" }}>
-                            {/* <button
-                              className="dashboard-options-button"
-                              onClick={() =>
-                                setMenuOpen(menuOpen === post?._id ? null : post?._id)
-                              }
-                            >
-                              ⋯
-                            </button> */}
-
-                            <Button className="dashboard-options-button" onClick={() => setMenuOpen(menuOpen === post._id ? null : post?._id)} label={"..."} />
-
-                            {menuOpen === post?._id && (
-                              <div
-                                style={{
-                                  position: "absolute",
-                                  right: 0,
-                                  top: "100%",
-                                  background: "black",
-                                  border: "1px solid #ccc",
-                                  borderRadius: "10px",
-                                  padding: "5px 10px",
-                                  cursor: "pointer",
-                                  zIndex: 10,
-                                }}
-                                onClick={() => handleDelete(post?._id)}
-                              >
-                                Delete
-                              </div>
+                return (
+                  <article key={post._id} className="post-card">
+                    <header className="post-head">
+                      <div className="post-author">
+                        <Avatar user={post.author} size={40} />
+                        <div className="post-author-meta">
+                          <div className="post-author-row">
+                            <strong>{post.author?.username || post.author?.name || "user"}</strong>
+                            {post.author?.isVerified && (
+                              <i className="bi bi-patch-check-fill post-verified" title="Verified" />
                             )}
                           </div>
-                        )}
+                          <span>{formatRelativeTime(post.createdAt)}</span>
+                        </div>
                       </div>
 
-                      {/* Post Image */}
-                      <div className="dashboard-post-media">
-                        {post?.media && post?.media?.length > 0 ? (
-                          post.media[0].type === 'video' ? (
-                            <video
-                              controls
-                              style={{
-                                width: '100%',
-                                maxHeight: '400px',
-                                borderRadius: '8px'
-                              }}
-                            >
-                              <source src={post?.media[0].url} type="video/mp4" />
-                              Your browser does not support video.
-                            </video>
-                          ) : post.media[0].type === 'image' ? (
-                            <img
-                              src={post.media[0].url}
-                              alt="Post"
-                              style={{
-                                width: '100%',
-                                maxHeight: '400px',
-                                objectFit: 'cover',
-                                borderRadius: '8px'
-                              }}
-                            />
-                          ) : (
-                            <p>Unsupported media type</p>
-                          )
-                        ) : (
-                          <p>No Media</p>
-                        )}
-                      </div>
-
-                      {/* Like and Comment Icons */}
-                      <div className="dashboard-post-caption">
-                        <span className="dashboard-caption-text">
-                          <i
-                            className={`bi ${isLikedByCurrentUser(post) ? 'bi-heart-fill' : 'bi-heart'} fs-5`}
-                            style={{
-                              cursor: "pointer",
-                              marginRight: "20px",
-                              color: isLikedByCurrentUser(post) ? "red" : "white",
-                              transition: "color 0.2s ease"
-                            }}
-                            onClick={() => handleLike(post._id)}
-                          ></i>
-
-                          {/* Like count */}
-                          <span style={{ fontSize: "14px", position: "relative", left: "-2%", bottom: "3px" }}>
-                            {post.likes?.length || 0}
-                          </span>
-                        </span>
-
-                        <span className="dashboard-caption-text">
-                          <i
-                            className="bi bi-chat fs-5"
-                            style={{
-                              cursor: "pointer",
-                              position: "relative",
-                              left: "1%",
-                              top: "-2px",
-                              marginRight: "20px"
-                            }}
-                            onClick={() => toggleCommentSection(post._id)}
-                          ></i>
-                        </span>
-
-                        <span className="dashboard-caption-text" style={{ marginLeft: "20px" }}>
-                          {post.caption || "No caption"}
-                        </span>
-                      </div>
-
-                      {/* Comment Section */}
-                      {commentOpen === post._id && (
-                        <div style={{
-                          padding: "15px",
-                          borderTop: "1px solid #333",
-                          backgroundColor: "#111"
-                        }}>
-                          <textarea
-                            value={commentText[post._id] || ''}
-                            onChange={(e) => handleCommentChange(post._id, e.target.value)}
-                            placeholder="Add a comment..."
-                            style={{
-                              width: "100%",
-                              minHeight: "80px",
-                              padding: "10px",
-                              backgroundColor: "#222",
-                              color: "white",
-                              border: "1px solid #444",
-                              borderRadius: "8px",
-                              resize: "vertical",
-                              fontFamily: "inherit"
-                            }}
-                          />
-                          <div style={{
-                            marginTop: "10px",
-                            display: "flex",
-                            justifyContent: "flex-end",
-                            gap: "10px"
-                          }}>
-
-                            {/* <button
-                              onClick={() => setCommentOpen(null)}
-                              style={{
-                                padding: "8px 16px",
-                                backgroundColor: "#666",
-                                color: "white",
-                                border: "none",
-                                borderRadius: "6px",
-                                cursor: "pointer"
-                              }}
-                            >
-                              Cancel
-                            </button> */}
-
-                            <Button onClick={() => setCommentOpen(null)}
-                              label="Cencle"
-                              style={{
-                                padding: "8px 16px",
-                                backgroundColor: "#666",
-                                color: "white",
-                                border: "none",
-                                borderRadius: "6px",
-                                cursor: "pointer"
-                              }} />
-
-
-                            {/* <button
-                              onClick={() => handleCommentSubmit(post._id)}
-                              style={{
-                                padding: "8px 16px",
-                                backgroundColor: "#0095f6",
-                                color: "white",
-                                border: "none",
-                                borderRadius: "6px",
-                                cursor: "pointer"
-                              }}
-                            >
-                              Post
-                            </button> */}
-
-
-                            <Button onClick={() => handleCommentSubmit(post._id)}
-                              label="Post"
-                              style={{
-                                padding: "8px 16px",
-                                backgroundColor: "#0095f6",
-                                color: "white",
-                                border: "none",
-                                borderRadius: "6px",
-                                cursor: "pointer"
-                              }} />
-                          </div>
+                      {isOwner && (
+                        <div className="post-menu-wrap">
+                          <button
+                            className="post-icon-btn"
+                            onClick={() => setMenuOpen(menuOpen === post._id ? null : post._id)}
+                            aria-label="Post options"
+                          >
+                            <i className="bi bi-three-dots" />
+                          </button>
+                          {menuOpen === post._id && (
+                            <div className="post-dropdown">
+                              <button onClick={() => handleDelete(post._id)}>
+                                <i className="bi bi-trash3" /> Delete post
+                              </button>
+                            </div>
+                          )}
                         </div>
                       )}
+                    </header>
+
+                    {media && (
+                      <div className="post-media-box">
+                        {media.type === "video" ? (
+                          <video controls className="post-media-el">
+                            <source src={media.url} type="video/mp4" />
+                          </video>
+                        ) : (
+                          <img src={media.url} alt={post.caption || "Post"} className="post-media-el" />
+                        )}
+                      </div>
+                    )}
+
+                    <div className="post-actions-bar">
+                      <button
+                        className={`post-action-btn ${liked ? "liked" : ""}`}
+                        onClick={() => handleLike(post._id)}
+                      >
+                        <i className={`bi ${liked ? "bi-heart-fill" : "bi-heart"}`} />
+                        <span>{post.likes?.length || 0}</span>
+                      </button>
+
+                      <button
+                        className={`post-action-btn ${isCommentsOpen ? "active" : ""}`}
+                        onClick={() => setCommentOpen(isCommentsOpen ? null : post._id)}
+                      >
+                        <i className="bi bi-chat" />
+                        <span>{post.comments?.length || 0}</span>
+                      </button>
+
+                      <button
+                        className="post-action-btn"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(window.location.href);
+                          toast.info("Link copied");
+                        }}
+                        aria-label="Share"
+                      >
+                        <i className="bi bi-send" />
+                      </button>
                     </div>
-                  )
-                ))
+
+                    <div className="post-body">
+                      {post.caption && (
+                        <p className="post-caption">
+                          <strong>{post.author?.username || "user"}</strong> {post.caption}
+                        </p>
+                      )}
+
+                      {post.tags?.length > 0 && (
+                        <div className="post-tags">
+                          {post.tags.map((tag) => (
+                            <span key={tag}>#{tag}</span>
+                          ))}
+                        </div>
+                      )}
+
+                      {!isCommentsOpen && post.comments?.length > 0 && (
+                        <button
+                          className="post-view-comments"
+                          onClick={() => setCommentOpen(post._id)}
+                        >
+                          View all {post.comments.length} comment{post.comments.length > 1 ? "s" : ""}
+                        </button>
+                      )}
+                    </div>
+
+                    {isCommentsOpen && (
+                      <div className="post-comments-drawer">
+                        <div className="post-comments-list">
+                          {post.comments?.length > 0 ? (
+                            post.comments.map((c, idx) => (
+                              <div key={c._id || idx} className="post-comment-item">
+                                <Avatar user={c.user} size={28} />
+                                <div>
+                                  <strong>{c.user?.username || c.user?.name || "user"}</strong>{" "}
+                                  <span>{c.text}</span>
+                                </div>
+                              </div>
+                            ))
+                          ) : (
+                            <p className="post-no-comments">No comments yet. Start the conversation!</p>
+                          )}
+                        </div>
+
+                        <form
+                          className="post-comment-form"
+                          onSubmit={(e) => handleCommentSubmit(e, post._id)}
+                        >
+                          <input
+                            type="text"
+                            placeholder="Write a comment..."
+                            value={commentText[post._id] || ""}
+                            onChange={(e) =>
+                              setCommentText((prev) => ({ ...prev, [post._id]: e.target.value }))
+                            }
+                          />
+                          <button type="submit" disabled={submittingComment}>
+                            Post
+                          </button>
+                        </form>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Right Sidebar */}
+        <aside className="feed-right">
+          <div className="right-profile-card" onClick={() => navigate("/profile")}>
+            <Avatar user={userData} size={46} />
+            <div className="right-profile-meta">
+              <strong>{userData.name}</strong>
+              <span>@{userData.username}</span>
+            </div>
+            <button
+              className="right-switch-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                navigate("/profile");
+              }}
+            >
+              View
+            </button>
+          </div>
+
+          <div className="right-panel">
+            <div className="right-panel-head">
+              <h3>Suggested for you</h3>
+              <button onClick={() => navigate("/discover")}>See all</button>
+            </div>
+
+            <div className="suggestion-list">
+              {suggestions.length === 0 ? (
+                <p className="suggestion-empty">No suggestions right now.</p>
               ) : (
-                <p>No posts found</p>
+                suggestions.map((u) => (
+                  <div key={u._id} className="suggestion-row">
+                    <div className="suggestion-user">
+                      <Avatar user={u} size={38} />
+                      <div className="suggestion-meta">
+                        <strong>{u.name}</strong>
+                        <span>@{u.username}</span>
+                      </div>
+                    </div>
+                    <button
+                      className={`suggestion-follow-btn ${u.isFollowed ? "following" : ""}`}
+                      onClick={() => handleFollowToggle(u._id)}
+                    >
+                      {u.isFollowed ? "Following" : "Follow"}
+                    </button>
+                  </div>
+                ))
               )}
             </div>
           </div>
 
-          <div className="dashboard-right-sidebar">
-            <div className="dashboard-profile-section">
-              <div className="dashboard-profile-avatar">
-                {/* Current user's first letter avatar */}
-                <div
-                  style={{
-                    width: '50px',
-                    height: '50px',
-                    borderRadius: '50%',
-                    backgroundColor: getAvatarColor(userData?.name || userData?.username),
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '20px',
-                    fontWeight: 'bold',
-                    color: 'white',
-                    border: '2px solid #333'
-                  }}
-                >
-                  {getFirstLetter(userData?.name || userData?.username)}
-                </div>
-              </div>
-              <div className="dashboard-profile-text">
-                <div className="dashboard-profile-name">{userData.email || 'User Email'}</div>
-                <div className="dashboard-profile-username" style={{ color: "green", fontSize: "12px" }}>{userData.username || 'Username'}</div>
-              </div>
-            </div>
+          <button className="right-msg-cta" onClick={() => navigate("/Message")}>
+            <i className="bi bi-chat-dots-fill" />
+            <span>Open Messages</span>
+            <i className="bi bi-arrow-right ms-auto" />
+          </button>
 
-            <div className="dashboard-suggestions-header">
-              <div className="dashboard-suggestions-title">Suggested for you</div>
-              <a href="#" className="dashboard-see-all">See All</a>
-            </div>
-
-
-
-            {[1, 2, 3, 4].map((i) => (
-              <div className="dashboard-suggestion">
-                <div className="dashboard-suggestion-user">
-                  <div className="dashboard-suggestion-avatar">
-                    <div
-                      style={{
-                        width: '40px',
-                        height: '40px',
-                        borderRadius: '50%',
-                        backgroundColor: getAvatarColor('beinglalit_0007'),
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '16px',
-                        fontWeight: 'bold',
-                        color: 'white',
-                        border: '1px solid #333'
-                      }}
-                    >
-                      B
-                    </div>
-                  </div>
-                  <div className="dashboard-suggestion-username">beinglalit_0007</div>
-                </div>
-                <Button className="dashboard-follow-btn" label="Follow" />
-              </div>
-            ))}
-
-
-
-            <div className="dashboard-footer-links">
-              About · Help · Press · API · Jobs · Privacy · Teams · Location · Verified
-            </div>
-
-            <div className="dashboard-messages-btn" onClick={() => navigate("/Message")}>
-              <svg className="dashboard-msg-icon" viewBox="0 0 24 24">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-              </svg>
-              Messages
-              <div className="dashboard-settings-icon">⚙️</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </>
+          <p className="right-footer">
+            About · Privacy · Terms · Help · © {new Date().getFullYear()} Social.
+          </p>
+        </aside>
+      </main>
+    </div>
   );
 }
 

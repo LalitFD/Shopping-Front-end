@@ -1,72 +1,93 @@
-import { Button } from 'bootstrap/dist/js/bootstrap.bundle.min';
-import './Contact.css';
+import { useState } from "react";
+import { toast } from "react-toastify";
+import "./Contact.css";
+
 function Contact() {
-  return <>
-    <div className="contact-section">
-      <h2>
-        Get In <span className="highlight">Touch</span>
-      </h2>
+  const [form, setForm] = useState({ first: "", last: "", email: "", message: "" });
 
-      <p>
-        Ready to transform your social media presence? Let's start a conversation about how we can help your business grow.
-      </p>
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!form.email || !form.message) {
+      toast.warn("Please enter your email and message.");
+      return;
+    }
+    toast.success("Thanks for reaching out! We'll get back to you shortly.");
+    setForm({ first: "", last: "", email: "", message: "" });
+  };
 
-      <div className="contact-container">
-        <div className="contact-info">
-          <h3>Lets Connect</h3>
-          <div className="info-item">
-            <span className="icon">📧</span>
-            <div>
-              <strong>Email</strong>
-              <p>hello@social.com</p>
-            </div>
-          </div>
-
-          <div className="info-item">
-            <span className="icon">📞</span>
-            <div>
-              <strong>Phone</strong>
-              <p>+91 7610712047</p>
-            </div>
-          </div>
-
-          <div className="info-item">
-            <span className="icon">📍</span>
-            <div>
-              <strong>Address</strong>
-              <p>Vijayanagar Indore</p>
-            </div>
-          </div>
-
-          <div className="why-choose">
-            <h4>Why Choose Social. ?</h4>
-            <ul>
-              <li>Expert social media management</li>
-              <li>AI-powered content optimization</li>
-              <li>24/7 customer support</li>
-              <li>Proven results for 10K+ businesses</li>
-            </ul>
-          </div>
+  return (
+    <section className="lp-contact-section" id="contact">
+      <div className="lp-contact-inner">
+        <div className="lp-contact-head">
+          <span className="lp-eyebrow">Contact</span>
+          <h2 className="lp-section-title">
+            Get in <span className="lp-accent">touch</span>
+          </h2>
+          <p className="lp-section-sub">
+            Have feedback, partnership ideas, or questions about the platform? Drop us a note anytime.
+          </p>
         </div>
 
-        <form className="contact-form">
-          <h3>Send us a message</h3>
-          <div className="row">
-            <input type="text" placeholder="Your First Name" />
-            <input type="text" placeholder="Your Last Name" />
+        <div className="lp-contact-grid">
+          <div className="lp-contact-info">
+            <div className="lp-info-row">
+              <div className="lp-info-icon"><i className="bi bi-envelope" /></div>
+              <div>
+                <strong>Email</strong>
+                <span>hello@social.app</span>
+              </div>
+            </div>
+            <div className="lp-info-row">
+              <div className="lp-info-icon"><i className="bi bi-telephone" /></div>
+              <div>
+                <strong>Phone</strong>
+                <span>+91 76107 12047</span>
+              </div>
+            </div>
+            <div className="lp-info-row">
+              <div className="lp-info-icon"><i className="bi bi-geo-alt" /></div>
+              <div>
+                <strong>Location</strong>
+                <span>Vijay Nagar, Indore</span>
+              </div>
+            </div>
           </div>
-          <input type="email" placeholder="your.email@example.com" />
-          <input type="text" placeholder="Your Company Name" />
-          <textarea placeholder="Tell us about Your Project..."></textarea>
 
-          <button type="submit">Send Message</button>
-
-          {/* <Button label="Send Message" /> */}
-        </form>
-
+          <form className="lp-contact-form" onSubmit={handleSubmit}>
+            <div className="lp-form-row">
+              <input
+                type="text"
+                placeholder="First name"
+                value={form.first}
+                onChange={(e) => setForm({ ...form, first: e.target.value })}
+              />
+              <input
+                type="text"
+                placeholder="Last name"
+                value={form.last}
+                onChange={(e) => setForm({ ...form, last: e.target.value })}
+              />
+            </div>
+            <input
+              type="email"
+              placeholder="you@example.com"
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+            />
+            <textarea
+              rows={4}
+              placeholder="Tell us what you're building or how we can help..."
+              value={form.message}
+              onChange={(e) => setForm({ ...form, message: e.target.value })}
+            />
+            <button type="submit" className="lp-btn-primary lp-btn-lg" style={{ width: "100%" }}>
+              Send Message
+            </button>
+          </form>
+        </div>
       </div>
-    </div>
-  </>
+    </section>
+  );
 }
 
 export default Contact;

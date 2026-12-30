@@ -1,50 +1,58 @@
-import './Service.css';
+import "./Service.css";
+
+const features = [
+  {
+    icon: "bi-camera",
+    title: "Posts & Stories",
+    description:
+      "Share high-resolution photos, short videos, and 24-hour stories that keep your circle up to date."
+  },
+  {
+    icon: "bi-chat-dots",
+    title: "Real-Time Chat",
+    description:
+      "Instant one-on-one messaging powered by Socket.io with live online presence indicators."
+  },
+  {
+    icon: "bi-compass",
+    title: "Discover Creators",
+    description:
+      "Search people by name, handle, or bio and build your network with one-click follow controls."
+  },
+  {
+    icon: "bi-music-note-beamed",
+    title: "Music & Reels",
+    description:
+      "Stream curated soundtracks and explore vertical reels without leaving your social workspace."
+  }
+];
 
 function Service() {
-  return <>
-    <section className="services-section">
-      <h2 style={{ color: "#5FD13C" }}><span className="highlight">Our</span> Features</h2>
-      <p className="subtext">
-        Everything you need to connect, share, and grow with your community.
-      </p>
+  return (
+    <section className="lp-section" id="features">
+      <div className="lp-section-inner">
+        <span className="lp-eyebrow">Features</span>
+        <h2 className="lp-section-title">
+          Everything you need to connect &amp; <span className="lp-accent">create</span>
+        </h2>
+        <p className="lp-section-sub">
+          Designed to feel fast, calm, and cohesive across every screen — from sharing your first story to chatting live.
+        </p>
 
-      <div className="services-cards">
-        <div className="card">
-          <div className="icon">📅</div>
-          <h3>Create &<span className="error">Share</span></h3>
-          <p>
-            Post photos, videos, and stories to express yourself and share moments with your friends and followers.
-          </p>
-        </div>
-
-        <div className="card">
-          <div className="icon">📊</div>
-          <h3>Connect & Chat</h3>
-          <p>
-            Follow people, send direct messages, and stay in touch with your community in real time.
-          </p>
-        </div>
-
-        <div className="card">
-          <div className="icon">💬</div>
-          <h3>Discover Content</h3>
-          <p>
-            Explore trending posts, hashtags, and creators to find what inspires you.
-          </p>
-        </div>
-
-        <div className="card">
-          <div className="icon">📈</div>
-          <h3>Grow Your Profile</h3>
-          <p>
-            Build your audience with likes, comments, and followers, and showcase your creativity to the world.
-          </p>
+        <div className="lp-features-grid">
+          {features.map((f) => (
+            <div className="lp-feature-card" key={f.title}>
+              <div className="lp-feature-icon">
+                <i className={`bi ${f.icon}`} />
+              </div>
+              <h3>{f.title}</h3>
+              <p>{f.description}</p>
+            </div>
+          ))}
         </div>
       </div>
-      <button className="explore-btn">Explore More</button>
-      <p className="footer-text">Ready to dive into your social media journey?</p>
     </section>
-  </>
+  );
 }
 
 export default Service;

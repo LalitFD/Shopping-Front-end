@@ -1,525 +1,191 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import userProfile from "../profile/m.jpg"
-import End_Points, { BASE_URL } from "../../api/End_Points";
 import axios from "axios";
 import { toast } from "react-toastify";
+import Avatar from "../Avatar";
+import { BASE_URL } from "../../api/End_Points";
+import { getAuthHeaders, getStoredUser } from "../../utils/helpers";
 
 function Story() {
   const { userId } = useParams();
   const navigate = useNavigate();
+  const userData = getStoredUser();
 
   const [userStories, setUserStories] = useState([]);
-  const [currentStoryIndex, setCurrentStoryIndex] = useState(0);
+  const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [imageError, setImageError] = useState(false);
-  const [timeLeft, setTimeLeft] = useState(15);
-  const [progress, setProgress] = useState(100);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-
-  const userData = JSON.parse(sessionStorage.getItem("Social-User") || "{}");
+  const [timeLeft, setTimeLeft] = useState(10);
+  const [progress, setProgress] = useState(0);
 
   useEffect(() => {
     const fetchUserStories = async () => {
       try {
         const res = await fetch(`${BASE_URL}/story/stories/user/${userId}`);
         const data = await res.json();
-
-        if (data.length > 0) {
+        if (Array.isArray(data) && data.length > 0) {
           setUserStories(data);
-          const duration = data[0]?.media?.duration || 15;
-          setTimeLeft(duration);
+          setTimeLeft(data[0]?.media?.duration || 10);
         }
       } catch (err) {
-        console.error("Error fetching user stories:", err);
+        console.error(err);
       } finally {
         setLoading(false);
       }
     };
-
-    if (userId) {
-      fetchUserStories();
-    }
+    if (userId) fetchUserStories();
+    else setLoading(false);
   }, [userId]);
 
-  const currentStory = userStories[currentStoryIndex];
+  const currentStory = userStories[currentIndex];
 
   useEffect(() => {
-    if (!currentStory || timeLeft <= 0) return;
-
-    const timer = setInterval(() => {
-      setTimeLeft(prev => {
-        const newTime = prev - 1;
-        const duration = currentStory?.media?.duration || 15;
-        setProgress((newTime / duration) * 100);
-
-        if (newTime <= 0) {
-          if (currentStoryIndex < userStories.length - 1) {
-            setCurrentStoryIndex(prev => prev + 1);
-            const nextDuration = userStories[currentStoryIndex + 1]?.media?.duration || 15;
-            setTimeLeft(nextDuration);
-            setProgress(100);
-          } else {
-            navigate(-1);
+    if (!currentStory) return;
+    const duration = currentStory?.media?.duration || 10;
+    const interval = setInterval(() => {
+      setTimeLeft((prev) => {
+        const next = prev - 0.1;
+        setProgress(Math.min(100, ((duration - next) / duration) * 100));
+        if (next <= 0) {
+          if (currentIndex < userStories.length - 1) {
+            setCurrentIndex((i) => i + 1);
+            setProgress(0);
+            return userStories[currentIndex + 1]?.media?.duration || 10;
           }
+          navigate("/Main");
           return 0;
         }
-        return newTime;
+        return next;
       });
-    }, 1000);
+    }, 100);
+    return () => clearInterval(interval);
+  }, [currentStory, currentIndex, userStories, navigate]);
 
-    return () => clearInterval(timer);
-  }, [currentStory, timeLeft, navigate, currentStoryIndex, userStories]);
-
-  // Delete story function
-  const handleDeleteStory = async () => {
-    if (!currentStory?._id) {
-      toast.error("Story ID not found!");
-      return;
-    }
-
-    // Check if current user owns this story
-    if (currentStory?.author?._id !== userData?._id) {
-      toast.error("You can only delete your own stories!");
-      return;
-    }
+  const handleDelete = async () => {
+    if (!currentStory?._id) return;
     try {
-      const deleteUrl = `${BASE_URL}/story/stories/${currentStory._id}`;
-
-      const response = await axios.delete(deleteUrl, {
+      await axios.delete(`${BASE_URL}/story/stories/${currentStory._id}`, {
         withCredentials: true,
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${userData.token || sessionStorage.getItem('token') || ''}`,
-        }
+        headers: getAuthHeaders()
       });
-      toast.success("Story deleted successfully!");
-
-      const updatedStories = userStories.filter(story => story._id !== currentStory._id);
-
-      if (updatedStories.length === 0) {
-        navigate(-1);
-        return;
+      toast.success("Story deleted");
+      const remaining = userStories.filter((s) => s._id !== currentStory._id);
+      if (remaining.length === 0) navigate("/Main");
+      else {
+        setUserStories(remaining);
+        setCurrentIndex(Math.min(currentIndex, remaining.length - 1));
       }
-
-      setUserStories(updatedStories);
-
-      if (currentStoryIndex >= updatedStories.length) {
-        setCurrentStoryIndex(updatedStories.length - 1);
-      }
-
-      const duration = updatedStories[currentStoryIndex]?.media?.duration || 15;
-      setTimeLeft(duration);
-      setProgress(100);
-      setShowDeleteConfirm(false);
-
-    } catch (error) {
-      console.error("Error deleting story:", error);
-
-      if (error.response?.status === 404) {
-        toast.error("Story not found!");
-      } else if (error.response?.status === 401) {
-        toast.error("Authentication failed! Please login again.");
-        navigate('/login');
-      } else if (error.response?.status === 403) {
-        toast.error("You don't have permission to delete this story!");
-      } else {
-        toast.error(error.response?.data?.error || "Failed to delete story!");
-      }
-      setShowDeleteConfirm(false);
+    } catch {
+      toast.error("Failed to delete story");
     }
   };
 
-  // Navigation functions
-  const goToNextStory = () => {
-    if (currentStoryIndex < userStories.length - 1) {
-      setCurrentStoryIndex(prev => prev + 1);
-      const nextDuration = userStories[currentStoryIndex + 1]?.media?.duration || 15;
-      setTimeLeft(nextDuration);
-      setProgress(100);
-      setImageError(false);
-    } else {
-      navigate(-1);
-    }
-  };
+  if (loading) {
+    return (
+      <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#08090c", color: "#9ca3af" }}>
+        Loading story...
+      </div>
+    );
+  }
 
-  const goToPrevStory = () => {
-    if (currentStoryIndex > 0) {
-      setCurrentStoryIndex(prev => prev - 1);
-      const prevDuration = userStories[currentStoryIndex - 1]?.media?.duration || 15;
-      setTimeLeft(prevDuration);
-      setProgress(100);
-      setImageError(false);
-    }
-  };
+  if (!currentStory) {
+    return (
+      <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#08090c", color: "#9ca3af", gap: 16 }}>
+        <div style={{ textAlign: "center" }}>
+          <p>No active stories found.</p>
+          <button
+            onClick={() => navigate("/Main")}
+            style={{ padding: "8px 16px", borderRadius: 10, border: "none", background: "#22c55e", color: "#052e16", fontWeight: 700, cursor: "pointer" }}
+          >
+            Back to Feed
+          </button>
+        </div>
+      </div>
+    );
+  }
 
-  const handleImageError = (e) => {
-    console.error("Image failed to load:", e.target.src);
-    setImageError(true);
-  };
-
-  const handleImageLoad = () => {
-    setImageError(false);
-  };
-
-  const handleClose = () => {
-    navigate(-1);
-  };
-
-  const handleLeftClick = (e) => {
-    e.stopPropagation();
-    goToPrevStory();
-  };
-
-  const handleRightClick = (e) => {
-    e.stopPropagation();
-    goToNextStory();
-  };
-
-  if (loading) return <div style={{ color: 'white', textAlign: 'center', marginTop: '50vh' }}>Loading...</div>;
-  if (!userStories.length) return <div style={{ color: 'white', textAlign: 'center', marginTop: '50vh' }}>No stories found</div>;
-
-  const imageUrl = currentStory?.media?.url;
-  const isCloudinaryUrl = imageUrl?.startsWith('https://res.cloudinary.com/');
-  const finalImageUrl = isCloudinaryUrl ? imageUrl : `${BASE_URL}${imageUrl}`;
-
-  // Check if current user owns this story
-  const canDeleteStory = currentStory?.author?._id === userData?._id;
+  const rawUrl = currentStory.media?.url || "";
+  const mediaUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : `${BASE_URL}${rawUrl}`;
+  const canDelete = currentStory.author?._id === userData?._id;
 
   return (
-    <div style={{
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      width: '100vw',
-      height: '100vh',
-      backgroundColor: 'black',
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 1000
-    }}>
-      {/* Progress bars */}
-      <div style={{
-        position: 'absolute',
-        top: '10px',
-        left: '20px',
-        right: '20px',
-        display: 'flex',
-        gap: '4px'
-      }}>
-        {userStories.map((_, index) => (
-          <div key={index} style={{
-            flex: 1,
-            height: '4px',
-            backgroundColor: 'rgba(255, 255, 255, 0.3)',
-            borderRadius: '2px',
-            overflow: 'hidden'
-          }}>
-            <div style={{
-              width: index < currentStoryIndex ? '100%' :
-                index === currentStoryIndex ? `${progress}%` : '0%',
-              height: '100%',
-              backgroundColor: 'white',
-              transition: index === currentStoryIndex ? 'width 1s linear' : 'width 0.3s ease'
-            }}></div>
-          </div>
-        ))}
-      </div>
-
-      {/* Top controls */}
-      <div style={{
-        position: 'absolute',
-        top: '20px',
-        right: '20px',
-        display: 'flex',
-        gap: '10px',
-        zIndex: 1001
-      }}>
-        {/* Delete Button - Only show if user owns the story */}
-        {canDeleteStory && (
-          <button
-            onClick={() => setShowDeleteConfirm(true)}
-            style={{
-              // background: 'rgba(255, 0, 0, 0.7)',
-              border: 'none',
-              // color: 'white',
-              fontSize: '16px',
-              width: '40px',
-              height: '40px',
-              borderRadius: '50%',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'background 0.2s'
-            }}
-          >
-            <i class="bi bi-trash"></i>
-          </button>
-        )}
-
-        {/* Close Button */}
-        <button
-          onClick={handleClose}
-          style={{
-            background: 'rgba(0, 0, 0, 0.5)',
-            border: 'none',
-            color: 'white',
-            fontSize: '24px',
-            width: '40px',
-            height: '40px',
-            borderRadius: '50%',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}
-        >
-          ×
-        </button>
-      </div>
-
-      {/* User Info */}
-      <div style={{
-        position: 'absolute',
-        top: '30px',
-        left: '20px',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '12px',
-        color: 'white',
-        zIndex: 1001
-      }}>
-        <img
-          src={currentStory?.author?.profilePic || userProfile}
-          alt={currentStory?.author?.username || "User"}
-          style={{
-            width: '40px',
-            height: '40px',
-            borderRadius: '50%',
-            border: '2px solid white',
-            objectFit: 'cover'
-          }}
-        />
-        <div>
-          <div style={{
-            fontSize: '16px',
-            fontWeight: 'bold',
-            marginBottom: '2px'
-          }}>
-            {currentStory?.author?.username || currentStory?.author?.name || "Unknown User"}
-          </div>
-          <div style={{
-            fontSize: '12px',
-            opacity: 0.8
-          }}>
-            {currentStoryIndex + 1} of {userStories.length} • {timeLeft}s
-          </div>
-        </div>
-      </div>
-
-      {/* Delete Confirmation Modal */}
-      {showDeleteConfirm && (
-        <div style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          width: '100%',
-          height: '100%',
-          backgroundColor: 'rgba(0, 0, 0, 0.8)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1002
-        }}>
-          <div style={{
-            backgroundColor: '#1a1a1a',
-            padding: '30px',
-            borderRadius: '12px',
-            textAlign: 'center',
-            maxWidth: '300px',
-            border: '1px solid #333'
-          }}>
-            <h3 style={{ color: 'white', marginBottom: '15px', fontSize: '18px' }}>
-              Delete Story?
-            </h3>
-            <p style={{ color: '#a3a3a3', marginBottom: '25px', fontSize: '14px' }}>
-              This action cannot be undone. Are you sure you want to delete this story?
-            </p>
-            <div style={{ display: 'flex', gap: '15px', justifyContent: 'center' }}>
-              <button
-                onClick={() => setShowDeleteConfirm(false)}
+    <div style={{ position: "fixed", inset: 0, background: "#050608", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 2000 }}>
+      <div style={{ position: "relative", width: "min(440px, 95vw)", height: "min(88vh, 760px)", borderRadius: 20, overflow: "hidden", background: "#000", border: "1px solid rgba(255,255,255,0.12)" }}>
+        {/* Progress */}
+        <div style={{ position: "absolute", top: 12, left: 12, right: 12, display: "flex", gap: 4, zIndex: 10 }}>
+          {userStories.map((_, idx) => (
+            <div key={idx} style={{ flex: 1, height: 3, borderRadius: 4, background: "rgba(255,255,255,0.28)", overflow: "hidden" }}>
+              <div
                 style={{
-                  padding: '10px 20px',
-                  backgroundColor: '#666',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  fontSize: '14px'
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleDeleteStory}
-                style={{
-                  padding: '10px 20px',
-                  backgroundColor: '#dc3545',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  fontSize: '14px'
-                }}
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Navigation areas */}
-      <div
-        onClick={handleLeftClick}
-        style={{
-          position: 'absolute',
-          left: 0,
-          top: 0,
-          width: '30%',
-          height: '100%',
-          cursor: currentStoryIndex > 0 ? 'pointer' : 'default',
-          zIndex: 999,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'flex-start',
-          paddingLeft: '20px'
-        }}
-      >
-        {currentStoryIndex > 0 && (
-          <div style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.2)',
-            borderRadius: '50%',
-            width: '40px',
-            height: '40px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'white',
-            fontSize: '18px',
-            opacity: 0.7
-          }}>
-            ‹
-          </div>
-        )}
-      </div>
-
-      <div
-        onClick={handleRightClick}
-        style={{
-          position: 'absolute',
-          right: 0,
-          top: 0,
-          width: '30%',
-          height: '100%',
-          cursor: currentStoryIndex < userStories.length - 1 ? 'pointer' : 'default',
-          zIndex: 999,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'flex-end',
-          paddingRight: '20px'
-        }}
-      >
-        {currentStoryIndex < userStories.length - 1 && (
-          <div style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.2)',
-            borderRadius: '50%',
-            width: '40px',
-            height: '40px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'white',
-            fontSize: '18px',
-            opacity: 0.7
-          }}>
-            ›
-          </div>
-        )}
-      </div>
-
-      {/* Story Media */}
-      <div style={{
-        cursor: 'pointer',
-        position: 'relative',
-        zIndex: 998
-      }}>
-        {currentStory?.media?.type === 'video' ? (
-          <video
-            src={finalImageUrl}
-            autoPlay
-            // muted
-            style={{
-              maxWidth: '80vw',
-              maxHeight: '70vh',
-              objectFit: 'contain',
-              borderRadius: '10px'
-            }}
-            onError={(e) => {
-              console.error("Video failed to load:", e.target.src);
-              setImageError(true);
-            }}
-          />
-        ) : (
-          <>
-            {!imageError ? (
-              <img
-                src={finalImageUrl}
-                alt="Story"
-                onError={handleImageError}
-                onLoad={handleImageLoad}
-                style={{
-                  maxWidth: '80vw',
-                  maxHeight: '70vh',
-                  objectFit: 'contain',
-                  borderRadius: '10px'
+                  height: "100%",
+                  background: "#fff",
+                  width: idx < currentIndex ? "100%" : idx === currentIndex ? `${progress}%` : "0%"
                 }}
               />
-            ) : (
-              <div style={{
-                width: '300px',
-                height: '400px',
-                backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                borderRadius: '10px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'white',
-                textAlign: 'center'
-              }}>
-                <div>
-                  <p>Failed to load story</p>
-                  <p style={{ fontSize: '12px', opacity: 0.7 }}>
-                    URL: {finalImageUrl}
-                  </p>
-                </div>
-              </div>
-            )}
-          </>
-        )}
-      </div>
+            </div>
+          ))}
+        </div>
 
-      <div style={{
-        position: 'absolute',
-        bottom: '30px',
-        color: 'rgba(255, 255, 255, 0.6)',
-        fontSize: '14px',
-        textAlign: 'center'
-      }}>
-        {/* Tap sides to navigate */}
+        {/* Header */}
+        <div style={{ position: "absolute", top: 26, left: 14, right: 14, display: "flex", alignItems: "center", justifyContent: "space-between", zIndex: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, color: "#fff" }}>
+            <Avatar user={currentStory.author} size={36} />
+            <div>
+              <strong style={{ display: "block", fontSize: "0.9rem" }}>{currentStory.author?.name || "User"}</strong>
+              <span style={{ fontSize: "0.74rem", opacity: 0.78 }}>{Math.ceil(timeLeft)}s left</span>
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 8 }}>
+            {canDelete && (
+              <button
+                onClick={handleDelete}
+                style={{ width: 34, height: 34, borderRadius: "50%", border: "none", background: "rgba(0,0,0,0.55)", color: "#f87171", cursor: "pointer" }}
+                title="Delete story"
+              >
+                <i className="bi bi-trash3" />
+              </button>
+            )}
+            <button
+              onClick={() => navigate("/Main")}
+              style={{ width: 34, height: 34, borderRadius: "50%", border: "none", background: "rgba(0,0,0,0.55)", color: "#fff", cursor: "pointer" }}
+              title="Close"
+            >
+              <i className="bi bi-x-lg" />
+            </button>
+          </div>
+        </div>
+
+        {/* Media */}
+        {currentStory.media?.type === "video" ? (
+          <video src={mediaUrl} autoPlay controls style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+        ) : (
+          <img src={mediaUrl} alt="Story" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+        )}
+
+        {/* Click zones */}
+        {currentIndex > 0 && (
+          <button
+            onClick={() => {
+              setCurrentIndex((i) => i - 1);
+              setProgress(0);
+              setTimeLeft(userStories[currentIndex - 1]?.media?.duration || 10);
+            }}
+            style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", width: 36, height: 36, borderRadius: "50%", border: "none", background: "rgba(0,0,0,0.5)", color: "#fff", cursor: "pointer" }}
+          >
+            <i className="bi bi-chevron-left" />
+          </button>
+        )}
+        {currentIndex < userStories.length - 1 && (
+          <button
+            onClick={() => {
+              setCurrentIndex((i) => i + 1);
+              setProgress(0);
+              setTimeLeft(userStories[currentIndex + 1]?.media?.duration || 10);
+            }}
+            style={{ position: "absolute", right: 10, top: "50%", transform: "translateY(-50%)", width: 36, height: 36, borderRadius: "50%", border: "none", background: "rgba(0,0,0,0.5)", color: "#fff", cursor: "pointer" }}
+          >
+            <i className="bi bi-chevron-right" />
+          </button>
+        )}
       </div>
     </div>
   );

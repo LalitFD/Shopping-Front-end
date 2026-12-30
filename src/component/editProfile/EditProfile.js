@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
-import "./EditProfile.css";
-import { ToastContainer, toast } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
-import axios from "axios";
 import { useNavigate } from "react-router-dom";
+import axios from "axios";
+import { toast } from "react-toastify";
+import Sidebar from "../Sidebar/Sidebar";
 import End_Points from "../../api/End_Points";
+import { getAuthHeaders, getStoredUser } from "../../utils/helpers";
+import "./EditProfile.css";
 
 function EditProfile() {
   const navigate = useNavigate();
@@ -14,7 +15,7 @@ function EditProfile() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    const userData = JSON.parse(sessionStorage.getItem("Social-User") || "{}");
+    const userData = getStoredUser();
     if (userData) {
       setName(userData.name || "");
       setUsername(userData.username || "");
@@ -24,14 +25,8 @@ function EditProfile() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
-    if (!name.trim()) {
-      toast.error("Name is required!");
-      return;
-    }
-
-    if (!username.trim()) {
-      toast.error("Username is required!");
+    if (!name.trim() || !username.trim()) {
+      toast.error("Name and username are required");
       return;
     }
 
@@ -40,136 +35,88 @@ function EditProfile() {
       const res = await axios.put(
         End_Points.EDIT_PROFILE,
         { name: name.trim(), username: username.trim(), bio: bio.trim() },
-        { withCredentials: true }
+        { withCredentials: true, headers: getAuthHeaders() }
       );
 
-      const updatedUser = res.data.updatedUser;
-      sessionStorage.setItem("Social-User", JSON.stringify(updatedUser));
+      const current = getStoredUser() || {};
+      const updatedUser = res.data.updatedUser || res.data.user;
+      sessionStorage.setItem(
+        "Social-User",
+        JSON.stringify({ ...current, ...updatedUser, token: current.token })
+      );
 
-      toast.success("Profile Updated Successfully!");
-
-      // Navigate after a short delay to show the success message
-      setTimeout(() => {
-        navigate("/profile");
-      }, 1500);
+      toast.success("Profile updated!");
+      navigate("/profile");
     } catch (err) {
-      const errorMessage = err.response?.data?.message || "Something went wrong!";
-      toast.error(errorMessage);
-      console.error(err);
+      toast.error(err.response?.data?.message || "Failed to update profile");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleCancel = () => {
-    navigate("/profile");
-  };
-
   return (
-    <div className="editprofile-page-wrapper">
-      <div className="editprofile-container">
-        <div className="editprofile-header">
-          <button
-            className="editprofile-back-btn"
-            onClick={handleCancel}
-          >
-            <i className="bi bi-arrow-left"></i>
-          </button>
-          <h1 className="editprofile-title">Edit Profile</h1>
-          <div className="editprofile-spacer"></div>
+    <div className="app-shell">
+      <Sidebar />
+      <main className="app-main form-page-wrap">
+        <div className="form-card">
+          <div className="form-card-head">
+            <button className="form-back-btn" onClick={() => navigate("/profile")}>
+              <i className="bi bi-arrow-left" />
+            </button>
+            <div>
+              <h1>Edit Profile</h1>
+              <p>Update how others see you across Social.</p>
+            </div>
+          </div>
+
+          <form onSubmit={handleSubmit} className="form-stack">
+            <label className="form-field">
+              <span>Full name</span>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Your full name"
+                required
+              />
+            </label>
+
+            <label className="form-field">
+              <span>Username</span>
+              <input
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="username"
+                required
+              />
+            </label>
+
+            <label className="form-field">
+              <div className="form-label-row">
+                <span>Bio</span>
+                <small>{bio.length}/150</small>
+              </div>
+              <textarea
+                rows={4}
+                maxLength={150}
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                placeholder="Tell people a little about yourself..."
+              />
+            </label>
+
+            <div className="form-actions">
+              <button type="button" className="form-btn-ghost" onClick={() => navigate("/profile")}>
+                Cancel
+              </button>
+              <button type="submit" className="form-btn-primary" disabled={loading}>
+                {loading ? "Saving..." : "Save changes"}
+              </button>
+            </div>
+          </form>
         </div>
-
-        <form className="editprofile-form" onSubmit={handleSubmit}>
-          <div className="editprofile-form-group">
-            <label htmlFor="name" className="editprofile-label">
-              <i className="bi bi-person-fill editprofile-label-icon"></i>
-              Full Name
-            </label>
-            <input
-              type="text"
-              id="name"
-              name="name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="editprofile-input"
-              placeholder="Enter your full name"
-              required
-            />
-          </div>
-
-          <div className="editprofile-form-group">
-            <label htmlFor="username" className="editprofile-label">
-              <i className="bi bi-at editprofile-label-icon"></i>
-              Username
-            </label>
-            <input
-              type="text"
-              id="username"
-              name="username"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              className="editprofile-input"
-              placeholder="Enter your username"
-              required
-            />
-          </div>
-
-          <div className="editprofile-form-group">
-            <label htmlFor="bio" className="editprofile-label">
-              <i className="bi bi-chat-text-fill editprofile-label-icon"></i>
-              Bio
-            </label>
-            <textarea
-              id="bio"
-              name="bio"
-              value={bio}
-              onChange={(e) => setBio(e.target.value)}
-              className="editprofile-textarea"
-              placeholder="Tell something about yourself..."
-              rows="4"
-            ></textarea>
-            <span className="editprofile-char-count">
-              {bio.length}/150
-            </span>
-          </div>
-
-          <div className="editprofile-form-actions">
-            <button
-              type="button"
-              className="editprofile-cancel-btn"
-              onClick={handleCancel}
-              disabled={loading}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="editprofile-submit-btn"
-              disabled={loading}
-            >
-              {loading ? (
-                <span className="editprofile-loading">
-                  <div className="editprofile-spinner"></div>
-                  Updating...
-                </span>
-              ) : (
-                <span>
-                  <i className="bi bi-check-lg"></i>
-                  Save Changes
-                </span>
-              )}
-            </button>
-          </div>
-        </form>
-
-        <ToastContainer
-          position="top-center"
-          autoClose={3000}
-          hideProgressBar={false}
-          theme="dark"
-          style={{ zIndex: 9999 }}
-        />
-      </div>
+      </main>
     </div>
   );
 }

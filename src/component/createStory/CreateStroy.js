@@ -1,122 +1,139 @@
 import { useState } from "react";
-import Sidebar from "../Sidebar/Sidebar";
-import m from "./m.jpg";
-import { ToastContainer, toast } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
-import axios from "axios";
 import { useNavigate } from "react-router-dom";
+import axios from "axios";
+import { toast } from "react-toastify";
+import Sidebar from "../Sidebar/Sidebar";
+import Avatar from "../Avatar";
 import End_Points from "../../api/End_Points";
-
+import { getAuthHeaders, getStoredUser } from "../../utils/helpers";
+import "../createPost/Creat-Post.css";
 
 function CreateStory() {
-  const userData = JSON.parse(sessionStorage.getItem("Social-User"));
-
-
+  const userData = getStoredUser();
   const navigate = useNavigate();
 
   const [type, setType] = useState("image");
-  const [duration, setDuration] = useState(15);
+  const [duration, setDuration] = useState(10);
   const [media, setMedia] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [loading, setLoading] = useState(false);
 
   const handleFileChange = (e) => {
-    setMedia(e.target.files[0]);
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setMedia(file);
+    setType(file.type.startsWith("video/") ? "video" : "image");
+    setPreview(URL.createObjectURL(file));
   };
 
+    const handleSubmit = async (e) => {
+      e.preventDefault();
+      if (!media) {
+        toast.warn("Please select a media file");
+        return;
+      }
 
-  const handleSubmit = async () => {
-    if (!media) {
-      toast.warn("Please select a file!");
-      return;
-    }
+      setLoading(true);
+      try {
+        const formData = new FormData();
+        formData.append("media", media);
+        formData.append("type", type);
+        formData.append("duration", duration);
 
-    try {
-      const formData = new FormData();
-      formData.append("media", media);
-      formData.append("type", type);
-      formData.append("duration", duration);
-
-      const res = await axios.post(
-        End_Points.CREATE_STORY,
-        formData,
-        {
+        await axios.post(End_Points.CREATE_STORY, formData, {
           withCredentials: true,
-          headers: {
-            "Content-Type": "multipart/form-data",
-          },
-        }
-      );
+          headers: { "Content-Type": "multipart/form-data", ...getAuthHeaders() }
+        });
 
-      toast.success("Story Created Successfully!");
-      setMedia(null);
-      setType("image");
-      setDuration(15);
+        toast.success("Story shared!");
+        navigate("/Main");
+      } catch (err) {
+        toast.error(err.response?.data?.error || "Failed to create story");
+      } finally {
+        setLoading(false);
+      }
+    };
 
-      navigate("/Main");
-    } catch (err) {
-      console.error(err);
-      toast.error(err.response?.data?.error || "Failed to create story!");
-    }
-  };
+    return (
+        <div className="app-shell">
+          <Sidebar />
+          <main className="app-main form-page-wrap">
+            <div className="composer-card">
+              <div className="composer-head">
+                <h1>Create Story</h1>
+                <p>Stories stay live for 24 hours.</p>
+              </div>
 
+                    <div className="composer-author">
+                      <Avatar user={userData} size={42} />
+                      <div>
+                        <strong>{userData?.name}</strong>
+                        <span>@{userData?.username}</span>
+                      </div>
+                    </div>
 
-  return (
-    <div className="container">
-      <div className="container" style={{ marginLeft: "-400px" }}>
-        <Sidebar />
-      </div>
+                    <form onSubmit={handleSubmit} className="composer-form">
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
+                        <label className="form-field">
+                          <span>Type</span>
+                          <select value={type} onChange={(e) => setType(e.target.value)}>
+                            <option value="image">Image</option>
+                            <option value="video">Video</option>
+                          </select>
+                        </label>
 
-      <div className="create-post-container">
-        <h2 className="create-post-title">Create Story</h2>
-        <p className="create-post-subtitle">Share your moment with friends</p>
+                        <label className="form-field">
+                          <span>Duration (seconds)</span>
+                          <input
+                            type="number"
+                            min="5"
+                            max="30"
+                            value={duration}
+                            onChange={(e) => setDuration(e.target.value)}
+                          />
+                        </label>
+                      </div>
 
-        <div className="create-post-card">
-          {/* Profile Info */}
-          <div className="profile-info">
-            <img src={m} alt="Profile" className="profile-img" />
-            <div>
-              <h3 className="profile-name">{userData.name}</h3>
-              <p className="profile-username">{userData.email}</p>
+                        {preview ? (
+                          <div className="composer-preview">
+                            {type === "video" ? (
+                              <video src={preview} controls />
+                            ) : (
+                              <img src={preview} alt="Story preview" />
+                            )}
+                            <button
+                              type="button"
+                              className="composer-remove"
+                              onClick={() => {
+                                setMedia(null);
+                                setPreview(null);
+                              }}
+                            >
+                              <i className="bi bi-x-lg" />
+                            </button>
+                          </div>
+                        ) : (
+                          <label className="composer-dropzone">
+                            <i className="bi bi-clock-history" />
+                            <strong>Upload a story photo or clip</strong>
+                            <span>Visible for 24 hours</span>
+                            <input type="file" accept="image/*,video/*" hidden onChange={handleFileChange} />
+                          </label>
+                        )}
+
+                      <div className="composer-actions">
+                        <button type="button" className="form-btn-ghost" onClick={() => navigate("/Main")}>
+                          Cancel
+                        </button>
+                        <button type="submit" className="form-btn-primary" disabled={loading}>
+                          {loading ? "Sharing..." : "Share Story"}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+              </main>
             </div>
-          </div>
-
-          {/* Type and Duration Inputs */}
-          <select
-            className="post-input"
-            value={type}
-            onChange={(e) => setType(e.target.value)}
-            style={{ marginBottom: "10px" }}
-          >
-            <option value="image">Image</option>
-            <option value="video">Video</option>
-          </select>
-
-          <input
-            type="number"
-            className="post-input"
-            value={duration}
-            min="5"
-            max="30"
-            onChange={(e) => setDuration(e.target.value)}
-            placeholder="Duration (seconds)"
-            style={{ marginBottom: "10px" }}
-          />
-
-          {/* File Upload + Button */}
-          <div className="post-actions">
-            <label htmlFor="file-upload" className="upload-icon">
-              <i className="bi bi-image"></i>
-            </label>
-            <input type="file" id="file-upload" hidden onChange={handleFileChange} />
-
-            <button className="publish-btn" onClick={handleSubmit}>Post Story</button>
-          </div>
-        </div>
-      </div>
-
-      {/* Toast Container */}
-      <ToastContainer position="top-right" autoClose={3000} hideProgressBar={false} />
-    </div>
-  );
+            );
 }
 
-export default CreateStory;
+            export default CreateStory;

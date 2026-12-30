@@ -3,89 +3,115 @@ import "./Login.css";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 import End_Points from "../../api/End_Points";
-import { toast, ToastContainer } from "react-toastify";
+import { toast } from "react-toastify";
 
 function Login() {
   const navigate = useNavigate();
-
+  const [loading, setLoading] = useState(false);
   const [state, setState] = useState({
     email: "",
     password: ""
   });
+
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (!state.email.trim() || !state.password) {
+      toast.error("Please enter both email and password");
+      return;
+    }
+
+    setLoading(true);
     try {
-      if (!state.email || !state.password) {
-        toast.error("Please enter both email and password");
-        return;
-      }
       const response = await axios.post(End_Points.LOG_IN, state, { withCredentials: true });
       const { user, token, message } = response.data;
 
-      if (!user.isVerified) {
-        toast.error("Please verify your email before logging in.");
-        return;
-      }
-
-      sessionStorage.setItem(
-        "Social-User",
-        JSON.stringify({ ...user, token })
-      );
-      toast.success(message);
+      sessionStorage.setItem("Social-User", JSON.stringify({ ...user, token }));
+      toast.success(message || "Welcome back!");
       navigate("/Main");
     } catch (err) {
-      console.error(err);
       toast.error(err.response?.data?.message || "Login failed. Please try again.");
+    } finally {
+      setLoading(false);
     }
   };
+
+  const fillDemo = () => {
+    setState({ email: "demo@social.app", password: "demo1234" });
+  };
+
   return (
-    <>
-      <ToastContainer />
-      <div className="login-page" style={{ background: "linear-gradient(135deg, #5FD13C, #999999)" }}>
-        <div className="login-left">
-          <h2 className="logo" style={{ position: "relative", right: "43%", top: "-3%" }}>Social</h2>
+    <div className="auth-shell">
+      <div className="auth-glow" />
 
-          <p style={{ position: "relative", right: "5%", top: "-3%" }}>
-            Connect with the world <span style={{ color: "green" }}>instantly</span> join the ultimate <strong style={{ color: "green" }}>Social Hub.</strong>
-          </p>
+      <div className="auth-card">
+        <div className="auth-brand-panel">
+          <Link to="/" className="auth-logo">
+            <span className="brand-mark">
+              Social<span className="brand-mark-dot">.</span>
+            </span>
+          </Link>
 
-          <img
-            src="https://i.pinimg.com/736x/57/65/de/5765de283e421d5d07548a897f584e52.jpg"
-            alt="Login Illustration"
-            style={{ width: "100%", height: "auto", borderRadius: "20px", boxShadow: "0 4px 8px rgba(0,0,0,0.1)", position: "relative", top: "-25px" }}
-          />
+          <div className="auth-brand-copy">
+            <h2>Your circle, without the noise.</h2>
+            <p>
+              Share photos and stories, discover creators, stream music, and message friends in real time.
+            </p>
+          </div>
 
+          <div className="auth-feature-list">
+            <div><i className="bi bi-check-circle-fill" /> Instant Socket.io messaging</div>
+            <div><i className="bi bi-check-circle-fill" /> 24-hour visual stories</div>
+            <div><i className="bi bi-check-circle-fill" /> Vertical reels &amp; curated music</div>
+          </div>
         </div>
 
-        <div className="login-right">
-          <h3 style={{ color: "black" }}>Welcome again 👋</h3>
+        <div className="auth-form-panel">
+          <div className="auth-form-header">
+            <span className="auth-eyebrow">Welcome back</span>
+            <h1>Sign in to Social.</h1>
+            <p>Enter your credentials to jump back into your feed.</p>
+          </div>
 
-          <h2 style={{ color: "black" }}>Login</h2>
+          <form onSubmit={handleSubmit} className="auth-form">
+            <label className="auth-field">
+              <span>Email address</span>
+              <input
+                type="email"
+                placeholder="you@example.com"
+                value={state.email}
+                onChange={(e) => setState({ ...state, email: e.target.value })}
+                required
+              />
+            </label>
 
-          <form onSubmit={handleSubmit}>
-            <input
-              value={state.email}
-              onChange={(event) => setState({ ...state, email: event.target.value })}
-              type="text"
-              placeholder="Email"
-              style={{ borderRadius: "12px", boxShadow: "2px 2px 2px grey" }}
-            />
-            <input
-              value={state.password}
-              onChange={(event) => setState({ ...state, password: event.target.value })}
-              type="password"
-              placeholder="Enter Password"
-              style={{ borderRadius: "12px", boxShadow: "2px 2px 2px grey" }}
-            />
-            <button type="submit">LOGIN</button>
+            <label className="auth-field">
+              <span>Password</span>
+              <input
+                type="password"
+                placeholder="Enter your password"
+                value={state.password}
+                onChange={(e) => setState({ ...state, password: e.target.value })}
+                required
+              />
+            </label>
+
+            <button type="submit" className="auth-submit-btn" disabled={loading}>
+              {loading ? "Signing in..." : "Sign In"}
+            </button>
           </form>
-          <div className="signup-link">
-            Don’t have an account?{" "}
-            <Link to="/sign-up" style={{ color: "green", textDecoration: "none" }}>Sign Up</Link>
+
+          <button type="button" className="auth-demo-btn" onClick={fillDemo}>
+            <i className="bi bi-magic" />
+            Use demo account (demo@social.app)
+          </button>
+
+          <div className="auth-switch">
+            Don&apos;t have an account? <Link to="/sign-up">Create one</Link>
           </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }
+
 export default Login;

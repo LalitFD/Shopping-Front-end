@@ -1,95 +1,173 @@
-import "./HomePage.css";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { isUserExist } from "../auth/Auth";
-import profile from "./p2.jpeg"
-import { navLinks } from "../../constant/home";
-import homeImage from "./p1.png"
-
-import Button from "../Button/Button.js";
-
+import "./HomePage.css";
 
 const HomePage = () => {
   const navigate = useNavigate();
+  const loggedIn = isUserExist();
 
-  const handleLogin = () => {
-    navigate("/log-in");
-  }
-
-  const handleSign = () => {
-    navigate("/sign-up");
-  }
-
-  const handleDash = () => {
-    navigate("/main")
-  }
+  const scrollToSection = (id) => {
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: "smooth" });
+  };
 
   const handleLogOut = () => {
-    sessionStorage.setItem("Social-User", "");
-    sessionStorage.clear();
+    sessionStorage.removeItem("Social-User");
     navigate("/");
-  }
+    window.location.reload();
+  };
 
   return (
-    <div className="homepage">
-      <nav className="navbar">
-        <h2 className="logo" style={{ position: "relative", top: "35px" }}>Social<span>.</span></h2>
+    <div className="lp-hero-wrap" id="home">
+      <div className="lp-ambient-glow" />
 
-        <ul className="nav-links">
-          {navLinks.map((n, index) => (
-            <li key={index}>{n}</li>
-          ))}
-        </ul>
+      <header className="lp-nav">
+        <button className="lp-brand" onClick={() => scrollToSection("home")}>
+          <span className="brand-mark">
+            Social<span className="brand-mark-dot">.</span>
+          </span>
+        </button>
 
-        {!isUserExist() && <label className="login-btn" onClick={handleLogin}>Login</label>}
-        {isUserExist() && <label className="login-btn" onClick={handleLogOut}>Log-out</label>}
-      </nav>
-      <section className="hero">
-        <div className="hero-text">
-          <h1>
-            MEET YOUR SOCIAL <br />media world <span>🌍</span><span className="dot">.</span>
-          </h1>
-          <p>
-            Create posts, follow friends, explore trending content, and grow your network. Our platform makes it easy to share ideas, express yourself, and stay connected with the people that matter.
-          </p>
-          <div className="hero-buttons">
+        <nav className="lp-nav-links" aria-label="Primary navigation">
+          <button onClick={() => scrollToSection("home")}>Home</button>
+          <button onClick={() => scrollToSection("features")}>Features</button>
+          <button onClick={() => scrollToSection("about")}>About</button>
+          <button onClick={() => scrollToSection("contact")}>Contact</button>
+        </nav>
 
-            {/* {!isUserExist() && <button className="register" onClick={handleSign}>🚀 Join Now</button>} */}
+        <div className="lp-nav-actions">
+          {!loggedIn ? (
+            <>
+              <button className="lp-btn-ghost" onClick={() => navigate("/log-in")}>
+                Log in
+              </button>
+              <button className="lp-btn-primary" onClick={() => navigate("/sign-up")}>
+                Get Started
+              </button>
+            </>
+          ) : (
+            <>
+              <button className="lp-btn-ghost" onClick={handleLogOut}>
+                Log out
+              </button>
+              <button className="lp-btn-primary" onClick={() => navigate("/Main")}>
+                Open Feed
+              </button>
+            </>
+          )}
+        </div>
+      </header>
 
-            {!isUserExist() && <Button label="🚀 Join Now" onClick={handleSign} className="register" />}
-
-            {/* <button className="message" onClick={handleDash}>
-              🫡 Explore Feed<i class="bi bi-arrow-right-circle"></i>
-            </button> */}
-
-            <Button className="message" onClick={handleDash} label={"🫡 Explore Feed"} />
-
+      <section className="lp-hero">
+        <div className="lp-hero-copy">
+          <div className="lp-pill">
+            <span className="lp-pill-dot" />
+            Real-time stories, posts, reels & chat
           </div>
-          
-          <div className="profile-icons">
-            {[1, 2, 3, 4].map((i) => (
-              <img
-                key={i}
-                src={profile}
-                style={{
-                  width: "50px",
-                  height: "50px",
-                  border: "1.5px solid white",
-                  borderRadius: "50%",
-                  cursor: "pointer",
-                }}
-              />
-            ))}
+
+          <h1 className="lp-title">
+            Share moments with the people who <span className="lp-accent">matter.</span>
+          </h1>
+
+          <p className="lp-subtitle">
+            A fast, distraction-free social space built for creators and close circles.
+            Post high-res stories, discover inspiring voices, listen to music, and chat live.
+          </p>
+
+          <div className="lp-cta-row">
+            <button
+              className="lp-btn-primary lp-btn-lg"
+              onClick={() => navigate(loggedIn ? "/Main" : "/sign-up")}
+            >
+              {loggedIn ? "Explore Feed" : "Create Free Account"}
+              <i className="bi bi-arrow-right" />
+            </button>
+            <button
+              className="lp-btn-secondary lp-btn-lg"
+              onClick={() => navigate(loggedIn ? "/discover" : "/log-in")}
+            >
+              {loggedIn ? "Discover People" : "Demo Sign In"}
+            </button>
+          </div>
+
+          <div className="lp-social-proof">
+            <div className="lp-avatar-stack">
+              {["A", "M", "R", "S"].map((letter, idx) => (
+                <span key={letter} className={`lp-stack-item lp-stack-${idx}`}>
+                  {letter}
+                </span>
+              ))}
+            </div>
+            <div className="lp-proof-text">
+              <strong>Demo ready on localhost</strong>
+              <span>Use demo@social.app / demo1234</span>
+            </div>
           </div>
         </div>
 
-        <div className="hero-image">
-          <img src={homeImage} alt="Graph chart" />
-          <div className="social-icons">
-            <i className="bi bi-facebook social-icon icon-facebook"></i>
-            <i className="bi bi-instagram social-icon icon-instagram"></i>
-            <i className="bi bi-youtube social-icon icon-youtube"></i>
-            <i className="bi bi-tiktok social-icon icon-tiktok"></i>
-            <i className="bi bi-music-note-beamed social-icon icon-music"></i>
+        <div className="lp-hero-visual" aria-hidden="true">
+          <div className="lp-mockup-window">
+            <div className="lp-mockup-topbar">
+              <div className="lp-mockup-dots">
+                <span />
+                <span />
+                <span />
+              </div>
+              <span className="lp-mockup-url">social.app/feed</span>
+            </div>
+
+            <div className="lp-mockup-stories">
+              {[
+                { label: "Alex", color: "#22c55e" },
+                { label: "Maya", color: "#3b82f6" },
+                { label: "Rohan", color: "#f59e0b" },
+                { label: "Sofia", color: "#ec4899" }
+              ].map((s) => (
+                <div key={s.label} className="lp-mock-story">
+                  <div className="lp-mock-ring">
+                    <div className="lp-mock-avatar" style={{ background: s.color }}>
+                      {s.label[0]}
+                    </div>
+                  </div>
+                  <span>{s.label}</span>
+                </div>
+              ))}
+            </div>
+
+            <div className="lp-mockup-post">
+              <div className="lp-mock-post-head">
+                <div className="lp-mock-mini-av" style={{ background: "#22c55e" }}>
+                  A
+                </div>
+                <div>
+                  <div className="lp-mock-name">alexrivera</div>
+                  <div className="lp-mock-meta">Golden hour · 12m ago</div>
+                </div>
+              </div>
+              <div className="lp-mock-media">
+                <div className="lp-mock-media-glow" />
+                <i className="bi bi-camera" />
+                <span>Live Creator Feed</span>
+              </div>
+              <div className="lp-mock-actions">
+                <span><i className="bi bi-heart-fill lp-heart" /> 128</span>
+                <span><i className="bi bi-chat" /> 18</span>
+                <span><i className="bi bi-bookmark" /></span>
+              </div>
+            </div>
+          </div>
+
+          <div className="lp-float-card lp-float-chat">
+            <span className="lp-online-dot" />
+            <div>
+              <strong>Maya Chen</strong>
+              <span>See you at 9am for coffee!</span>
+            </div>
+          </div>
+
+          <div className="lp-float-card lp-float-like">
+            <i className="bi bi-heart-fill" />
+            <span>Rohan liked your post</span>
           </div>
         </div>
       </section>

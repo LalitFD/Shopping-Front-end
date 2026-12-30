@@ -1,203 +1,80 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import './Music.css';
-import first from "./first.mp3"
-import second from "./second.mp3"
-import third from "./third.mp3"
-import fourth from "./fourth.mp3"
-import fifth from "./fifth.mp3"
-import sixth from "./six.mp3"
-import eighth from "./eight.mp3"
-import ninth from "./nine.mp3"
+import React, { useState } from "react";
+import Sidebar from "../component/Sidebar/Sidebar";
+import "./Music.css";
+import first from "./first.mp3";
+import second from "./second.mp3";
+import third from "./third.mp3";
+import fourth from "./fourth.mp3";
+import fifth from "./fifth.mp3";
+import sixth from "./six.mp3";
+import eighth from "./eight.mp3";
+import ninth from "./nine.mp3";
+
+const defaultSongs = [
+  { name: "Hum Tumse Na Kuch Keh", artist: "Hariharan, Krishnan Nair", src: first, color: "#15803d" },
+  { name: "Ankhiyon Ke Jharokhon", artist: "Hemlata", src: second, color: "#0369a1" },
+  { name: "Ajib Dastan Hai Yeh", artist: "Lata Mangeshkar", src: third, color: "#7e22ce" },
+  { name: "Dil Bekarar Tha", artist: "Anuradha Paudwal", src: fourth, color: "#be123c" },
+  { name: "Ek Pyaar Ka Nagma Hai", artist: "Lata Mangeshkar", src: fifth, color: "#0f766e" },
+  { name: "Jane Kaha Gaye Woh Din", artist: "Shankar-Jaikishan", src: sixth, color: "#b45309" },
+  { name: "Kah Do Ki Tum Ho Meri", artist: "Anuradha Paudwal", src: eighth, color: "#1d4ed8" },
+  { name: "Ye Galiya Ye Chaubara", artist: "Lata Mangeshkar", src: ninth, color: "#4338ca" }
+];
 
 function Music() {
-  const [tracks, setTracks] = useState([]);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [showingDefault, setShowingDefault] = useState(true);
-
-  const navigate = useNavigate();
-
-  const defaultSongs = [
-    {
-      name: "hum tumse na kuch keh",
-      artists: [{ name: "Hariharan, Krishnan Nair" }],
-      album: {
-        images: [{ url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSZfsFSD4uzMrArgmYcQubR2nNZalwFtTxrXA&s" }]
-      },
-      preview_url: first
-    },
-    {
-      name: "ankhiyon ke jharokhon",
-      artists: [{ name: "हेमलता" }],
-      album: {
-        images: [{ url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSSi_0La9K-yDDYIMfPKkynBIhh_PSO0uhR_w&s" }]
-      },
-      preview_url: second
-    },
-    {
-      name: "Ajib Dastan Hai Yeh",
-      artists: [{ name: "Lata Mangeshkar" }],
-      album: {
-        images: [{ url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTPbV27EZa0HokwPw2ujWN8uJdnbL1nV8Xriw&s" }]
-      },
-      preview_url: third
-    },
-    {
-      name: "Dil bekarar tha",
-      artists: [{ name: "Anuradha podhwal" }],
-      album: {
-        images: [{ url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQwKA4SAJdVYyZy6Ucm2jYrwS38Rty6QiL-Iw&s" }]
-      },
-      preview_url: fourth
-    },
-    {
-      name: "Ek Pyaar ka nagma hai",
-      artists: [{ name: "Lata mangheshkar" }],
-      album: {
-        images: [{ url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQTzPKlDHmz-O8aH2YgWXCZ8rmNUZ5if3aMpA&s" }]
-      },
-      preview_url: fifth
-    },
-    {
-      name: "jane kaha gaye woh din",
-      artists: [{ name: "Shankar-Jaikishan." }],
-      album: {
-        images: [{ url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQoCPgt199i7KLuNbSTiLy7ts4UFEoD88yf1Q&s" }]
-      },
-      preview_url: sixth
-    },
-    {
-      name: "kah do ki tum ho meri",
-      artists: [{ name: "Anuradha Paudwal" }],
-      album: {
-        images: [{ url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRcOJQdezTXgzfnyavSyKnz37yIiqWMXgBP7g&s" }]
-      },
-      preview_url: eighth
-    },
-    {
-      name: "ye galiya ye chaubara",
-      artists: [{ name: "Lata Mangheshkar" }],
-      album: {
-        images: [{ url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQkwXsqPPg9gEjHz2tgfIEvF62tDIyyRqAZgQ&s" }]
-      },
-      preview_url: ninth
-    },
-  ];
-
-  useEffect(() => {
-    setTracks(defaultSongs);
-  }, []);
-
-  const getTracks = async () => {
-    if (!searchQuery.trim()) {
-      setTracks(defaultSongs);
-      setShowingDefault(true);
-      return;
-    }
-
-    setIsLoading(true);
-    setShowingDefault(false);
-    try {
-      const response = await fetch(`https://v1.nocodeapi.com/being_lalit/spotify/xHIuUORirotindMR/search?q=${searchQuery}&type=track`);
-      const data = await response.json();
-      setTracks(data.tracks.items);
-    } catch (error) {
-      console.error("Error fetching tracks:", error);
-      setTracks(defaultSongs);
-      setShowingDefault(true);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleKeyPress = (e) => {
-    if (e.key === 'Enter') {
-      getTracks();
-    }
-  };
-
-  const clearSearch = () => {
-    setSearchQuery('');
-    setTracks(defaultSongs);
-    setShowingDefault(true);
-  };
+  const [searchQuery, setSearchQuery] = useState("");
+  const filtered = defaultSongs.filter(
+    (s) =>
+      s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      s.artist.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   return (
-    <div className="musicContainer">
-      <nav className="musicNavbar">
-        <a className="musicNavbarBrand" onClick={() => navigate("/Main")} style={{ cursor: "pointer" }}>
-          Music 🎧
-        </a>
-        <div className="musicSearchForm">
-          <input
-            className="musicSearchInput"
-            type="search"
-            placeholder="Search songs"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onKeyPress={handleKeyPress}
-            disabled={isLoading}
-          />
-          <button
-            className="musicBtn musicBtnSuccess"
-            onClick={getTracks}
-            disabled={isLoading}
-          >
-            {isLoading ? 'Searching...' : 'Search'}
-          </button>
-          {!showingDefault && (
-            <button
-              className="musicBtn musicBtnSecondary"
-              onClick={clearSearch}
-              style={{ marginLeft: '10px' }}
-            >
-              Clear
-            </button>
-          )}
-        </div>
-      </nav>
+    <div className="app-shell">
+      <Sidebar />
+      <main className="app-main music-page">
+        <div className="music-inner">
+          <header className="music-head">
+            <div>
+              <h1>Music</h1>
+              <p>Stream classic tracks bundled directly with Social.</p>
+            </div>
+            <div className="music-search">
+              <i className="bi bi-search" />
+              <input
+                type="text"
+                placeholder="Filter by song or artist..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+          </header>
 
-      <div className="musicMainContent">
-        {isLoading ? (
-          <div className="loadingContainer">
-            <div className="loadingSpinner"></div>
-            <p className="loadingText">Loading songs...</p>
-          </div>
-        ) : (
-          <div className="musicCardsContainer">
-            {tracks.map((track, index) => (
-              <div key={index} className="musicCard col-lg-3 col-md-6">
-                <img
-                  src={track.album.images?.[0]?.url || 'https://via.placeholder.com/300x300?text=No+Image'}
-                  className="musicCardImg"
-                  alt={track.name}
-                />
-                <div className="musicCardBody">
-                  <h5 className="musicCardTitle">{track.name}</h5>
-                  <p className="musicCardText">Artist: {track.artists[0].name}</p>
-
-                  {track.preview_url ? (
-                    <audio controls className="musicAudioPlayer w-100">
-                      <source src={track.preview_url} type="audio/mpeg" />
-                      Your browser does not support the audio element.
-                    </audio>
-                  ) : (
-                    <p className="noPreviewText">Preview not available</p>
-                  )}
+          <div className="music-grid">
+            {filtered.map((track) => (
+              <article key={track.name} className="music-tile">
+                <div
+                  className="music-cover"
+                  style={{
+                    background: `radial-gradient(circle at top left, ${track.color}, #111318 85%)`
+                  }}
+                >
+                  <i className="bi bi-music-note-beamed" />
                 </div>
-              </div>
+                <div className="music-info">
+                  <h3>{track.name}</h3>
+                  <span>{track.artist}</span>
+                  <audio controls className="music-audio" preload="none">
+                    <source src={track.src} type="audio/mpeg" />
+                  </audio>
+                </div>
+              </article>
             ))}
           </div>
-        )}
-
-        {tracks.length === 0 && !isLoading && !showingDefault && (
-          <div className="noResultsContainer">
-            <p>No songs found for "{searchQuery}". Try a different search term.</p>
-          </div>
-        )}
-      </div>
+        </div>
+      </main>
     </div>
   );
 }
+
 export default Music;
